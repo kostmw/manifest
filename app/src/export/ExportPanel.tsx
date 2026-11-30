@@ -53,19 +53,26 @@ export function ExportPanel({ batch, items }: { batch: Batch; items: readonly Ba
     setExtraColumnIds((current) => (on ? [...current, id] : current.filter((value) => value !== id)));
 
   return (
-    <section aria-label="Export" className="flex flex-col gap-3 rounded-xl bg-zinc-800/40 p-3">
-      <h2 className="text-base font-semibold">Export</h2>
+    <section aria-label="Export" className="flex flex-col gap-3">
+      <fieldset className="grid grid-cols-2 gap-2">
+        <legend className={`${LABEL} mb-2`}>Format</legend>
+        {game.exportFormats.map((candidate) => {
+          const chosen = candidate.id === format.id;
+          return (
+            <label
+              key={candidate.id}
+              className={`flex min-h-14 cursor-pointer flex-col justify-center gap-0.5 rounded-xl border-2 px-3 py-2 ${
+                chosen ? 'border-accent bg-accent-soft' : 'border-zinc-800 bg-zinc-900 hover:border-zinc-700'
+              }`}
+            >
+              <input type="radio" name="export-format" value={candidate.id} checked={chosen} onChange={() => setFormatId(candidate.id)} className="sr-only" />
+              <span className="text-sm leading-tight font-semibold">{candidate.label}</span>
+              <span className="text-xs text-zinc-400">.{candidate.extension}</span>
+            </label>
+          );
+        })}
+      </fieldset>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="flex flex-col gap-1">
-          <span className={LABEL}>Format</span>
-          <select value={format.id} onChange={(event) => setFormatId(event.target.value)} className={FIELD}>
-            {game.exportFormats.map((candidate) => (
-              <option key={candidate.id} value={candidate.id}>
-                {candidate.label} (.{candidate.extension})
-              </option>
-            ))}
-          </select>
-        </label>
         {format.supportsGrouping && (
           <label className="flex flex-col gap-1">
             <span className={LABEL}>Group by</span>
@@ -109,22 +116,22 @@ export function ExportPanel({ batch, items }: { batch: Batch; items: readonly Ba
       </pre>
 
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => void copy()} className={BUTTON_PRIMARY}>
+        <button type="button" onClick={() => void copy()} className={`${BUTTON_PRIMARY} min-h-12 flex-1 text-base font-semibold`}>
           Copy
         </button>
         <button
           type="button"
           onClick={() => downloadText(fileName, output, format.mimeType)}
-          className={BUTTON_SECONDARY}
+          className={`${BUTTON_SECONDARY} min-h-12`}
         >
           Download
         </button>
         {canShare() && (
-          <button type="button" onClick={() => void share()} className={BUTTON_SECONDARY}>
+          <button type="button" onClick={() => void share()} className={`${BUTTON_SECONDARY} min-h-12`}>
             Share
           </button>
         )}
-        <p aria-live="polite" className="text-sm text-emerald-300">
+        <p aria-live="polite" className="w-full text-sm text-emerald-300 empty:hidden">
           {status}
         </p>
       </div>

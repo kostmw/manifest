@@ -349,7 +349,7 @@ export function ReviewCard({
       <div
         className={
           stickyActions
-            ? 'fixed inset-x-0 bottom-0 z-20 border-t border-zinc-800 bg-zinc-900/95 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]'
+            ? 'fixed inset-x-0 bottom-[var(--nav)] z-20 border-t border-zinc-800 bg-[#121216]/95 px-4 py-3'
             : 'flex flex-wrap gap-2'
         }
       >

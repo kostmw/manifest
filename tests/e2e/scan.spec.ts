@@ -19,6 +19,22 @@ async function openScanner(page: Page) {
 
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Sections' });
 
+/** The batch's scan settings (sets, foil, language, condition) open in a sheet from the button under the camera. */
+async function openScanSettings(page: Page) {
+  await page.getByRole('button', { name: /^Batch settings:/ }).click();
+  return page.getByRole('region', { name: 'Scan settings' });
+}
+
+/** Sound, counting and debugging open in a sheet from the gear. */
+async function openScannerSettings(page: Page) {
+  await page.getByRole('button', { name: 'Scanner settings' }).click();
+}
+
+async function closeSheet(page: Page) {
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+}
+
 async function scanPhoto(page: Page, options: FakeCardOptions) {
   const dataUrl = await page.evaluate(drawFakeCard, options);
   const buffer = Buffer.from(dataUrl.split(',')[1]!, 'base64');
@@ -38,7 +54,7 @@ test('adds a confidently read card straight to the batch, and undoes it in one t
   // No confirm step: nothing waits for review.
   await expect(page.getByRole('region', { name: 'Scan result' })).toHaveCount(0);
 
-  await strip.getByRole('button', { name: 'Undo Sol Ring' }).click();
+  await page.getByRole('button', { name: 'Undo Sol Ring' }).click();
   await expect(nav(page).getByRole('button', { name: 'Batch', exact: true })).toBeVisible();
   await expect(page.getByTestId('scan-counter')).toHaveText('0');
   await expect(strip).toHaveCount(0);
@@ -58,13 +74,14 @@ test('adds one more copy of the card just added with +1, and undoes the copy alo
   // One +1, for the newest card.
   await expect(page.getByRole('button', { name: 'One more Sol Ring' })).toHaveCount(1);
 
-  await strip.getByRole('button', { name: 'Undo Sol Ring' }).first().click();
+  await page.getByRole('button', { name: 'Undo Sol Ring' }).first().click();
   await expect(page.getByTestId('scan-counter')).toHaveText('1');
   await expect(strip.getByRole('listitem')).toHaveCount(1);
 });
 
 test('adds the batch’s foil finish to a confidently read card', async ({ page }) => {
-  await page.getByRole('region', { name: 'Scan settings' }).getByLabel('All foil').check();
+  await (await openScanSettings(page)).getByLabel('All foil').check();
+  await closeSheet(page);
   await scanPhoto(page, SOL_RING);
   await expect(page.getByRole('status').filter({ hasText: 'Added Sol Ring · CMM 410' })).toBeVisible({ timeout: 30_000 });
   await nav(page).getByRole('button', { name: 'Batch (1)' }).click();
@@ -202,13 +219,15 @@ test('applies one choice to every similar card waiting for review', async ({ pag
 });
 
 test('locks the batch to a set, which settles look-alike printings', async ({ page }) => {
-  const settings = page.getByRole('region', { name: 'Scan settings' });
+  const settings = await openScanSettings(page);
   await settings.getByRole('button', { name: 'Sets: any' }).click();
   await settings.getByRole('combobox', { name: 'Add a set' }).fill('m11');
   await settings.getByRole('option', { name: /^M11 · Magic 2011/ }).click();
   await expect(settings.getByRole('list', { name: 'Locked sets' })).toContainText('M11');
   await settings.getByRole('button', { name: 'Done' }).click();
   await expect(settings.getByRole('button', { name: 'Sets: M11' })).toBeVisible();
+  await closeSheet(page);
+  await expect(page.getByRole('button', { name: /^Batch settings: M11 · Nonfoil/ })).toBeVisible();
 
   // Without the lock this card waits for review (two printings); with it, only one competes.
   await scanPhoto(page, { title: 'Lightning Bolt' });
@@ -222,11 +241,12 @@ test('locks the batch to a set, which settles look-alike printings', async ({ pa
 
 test('confirms the reviews that look right together, and undoes the group (quick confirm)', async ({ page }) => {
   // Locked to M11, a clearly read Sol Ring (its collector line clean) waits for review only for being from another set.
-  const settings = page.getByRole('region', { name: 'Scan settings' });
+  const settings = await openScanSettings(page);
   await settings.getByRole('button', { name: 'Sets: any' }).click();
   await settings.getByRole('combobox', { name: 'Add a set' }).fill('m11');
   await settings.getByRole('option', { name: /^M11 · Magic 2011/ }).click();
   await settings.getByRole('button', { name: 'Done' }).click();
+  await closeSheet(page);
   await scanPhoto(page, SOL_RING);
   const result = page.getByRole('region', { name: 'Scan result' });
   await expect(result.getByText("This card isn't from the locked sets (M11). Is it one of these?")).toBeVisible({ timeout: 30_000 });
@@ -287,40 +307,46 @@ test('shows live frame timings with ?debug=1', async ({ page }) => {
 });
 
 test('turns the timings on and off from inside the app', async ({ page }) => {
+  await openScannerSettings(page);
   await page.getByText('Debugging', { exact: true }).click();
   await page.getByLabel('Show timings').check();
+  await closeSheet(page);
   await page.getByRole('button', { name: 'Start camera' }).click();
   await expect(page.getByTestId('debug-live')).toBeVisible();
   // Remembered, like ?debug=1.
   await page.reload();
   await openScanner(page);
+  await openScannerSettings(page);
   await page.getByText('Debugging', { exact: true }).click();
   await expect(page.getByLabel('Show timings')).toBeChecked();
   await page.getByLabel('Show timings').uncheck();
+  await closeSheet(page);
   await page.getByRole('button', { name: 'Start camera' }).click();
   await expect(page.getByRole('button', { name: 'Stop camera' })).toBeVisible();
   await expect(page.getByTestId('debug-live')).toHaveCount(0);
 });
 
 test('records a debug log of scans and corrections, and saves it as one file', async ({ page }) => {
-  // Sound is a plain setting; the timings, the sharper camera and the debug log are tucked away.
+  // Sound is a plain setting behind the gear; the timings, the sharper camera and the debug log are tucked away further.
+  await openScannerSettings(page);
   await expect(page.getByRole('combobox', { name: 'Sound' })).toBeVisible();
   await expect(page.getByLabel('Record a debug log')).toBeHidden();
   await page.getByText('Debugging', { exact: true }).click();
   await page.getByLabel('Record a debug log').check();
   await expect(page.getByLabel('Include card pictures (small, about 10 KB each)')).toBeChecked();
+  await closeSheet(page);
 
   // One card added and then undone, one sent to review and settled by hand.
   await scanPhoto(page, SOL_RING);
-  const strip = page.getByRole('list', { name: 'Last cards scanned' });
-  await expect(strip.getByRole('button', { name: 'Undo Sol Ring' })).toBeVisible({ timeout: 30_000 });
-  await strip.getByRole('button', { name: 'Undo Sol Ring' }).click();
+  await expect(page.getByRole('button', { name: 'Undo Sol Ring' })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Undo Sol Ring' }).click();
   await scanPhoto(page, { title: 'Lightning Bolt' });
   const result = page.getByRole('region', { name: 'Scan result' });
   await result.getByRole('button', { name: 'Pick Lightning Bolt, M11 149' }).click({ timeout: 30_000 });
   await result.getByRole('button', { name: /^Add M11 149/ }).click();
   await expect(result).toHaveCount(0);
 
+  await openScannerSettings(page);
   await expect(page.getByTestId('testlog-count')).toHaveText(/^2 scans in the debug log/, { timeout: 10_000 });
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download debug log' }).click()]);
   expect(download.suggestedFilename()).toMatch(/^manifest-debuglog-\d{8}-\d{4}\.json$/);

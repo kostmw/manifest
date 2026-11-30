@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode, type RefObject } from 'react';
+import { Icon } from '../ui/icons';
 import { CAMERA_FAILURE_MESSAGES } from './camera';
 import type { useCamera } from './useCamera';
 
@@ -8,6 +9,7 @@ export function CameraPreview({
   camera,
   videoRef,
   overlay,
+  badges,
   controls,
   onStart,
   maxHeight = '58vh',
@@ -16,7 +18,9 @@ export function CameraPreview({
   videoRef: RefObject<HTMLVideoElement | null>;
   /** Drawn over the live video, e.g. the outline of a detected card. */
   overlay?: ReactNode;
-  /** More buttons beside Stop camera and Flashlight while the camera runs. */
+  /** Drawn over the camera whether it runs or not, e.g. the card counter. */
+  badges?: ReactNode;
+  /** More buttons beside Stop camera while the camera runs. */
   controls?: ReactNode;
   /** Called inside the Start camera tap, e.g. to unlock sound. */
   onStart?: () => void;
@@ -50,7 +54,7 @@ export function CameraPreview({
         3:4 box hid its top and bottom).
       */}
       <div
-        className={`relative mx-auto overflow-hidden rounded-xl bg-black ${stream ? 'max-w-full' : 'h-56 w-full'}`}
+        className={`relative mx-auto overflow-hidden rounded-[1.375rem] bg-black ${stream ? 'max-w-full' : 'h-72 w-full'}`}
         style={
           stream
             ? { aspectRatio: `${videoSize.width} / ${videoSize.height}`, height: 'auto', maxHeight, width: `min(100%, calc(${maxHeight} * ${videoSize.width / videoSize.height}))` }
@@ -68,8 +72,22 @@ export function CameraPreview({
           className={`h-full w-full object-contain ${stream ? '' : 'hidden'}`}
         />
         {stream && overlay}
+        {badges}
+        {stream && torch.supported && (
+          <button
+            type="button"
+            aria-label="Flashlight"
+            aria-pressed={torch.on}
+            onClick={() => void setTorchOn(!torch.on)}
+            className={`absolute right-3 bottom-3 flex size-12 items-center justify-center rounded-full transition-colors ${
+              torch.on ? 'bg-amber-300 text-zinc-950' : 'bg-black/70 text-white hover:bg-black/80'
+            }`}
+          >
+            <Icon name="flashlight" />
+          </button>
+        )}
         {!stream && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center">
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 pt-20 text-center">
             {state.status === 'failed' ? (
               <p role="alert" className="max-w-sm text-sm text-amber-300">
                 {CAMERA_FAILURE_MESSAGES[state.failure]}
@@ -86,7 +104,7 @@ export function CameraPreview({
                 void start();
               }}
               disabled={state.status === 'requesting'}
-              className={`${BUTTON} bg-amber-400 text-zinc-950 hover:bg-amber-300 disabled:opacity-60`}
+              className={`${BUTTON} min-h-12 bg-accent px-6 text-base font-semibold text-accent-ink hover:bg-accent-strong disabled:opacity-60`}
             >
               {state.status === 'requesting'
                 ? 'Waiting for permission…'
@@ -99,19 +117,9 @@ export function CameraPreview({
       </div>
       {stream && (
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={stop} className={`${BUTTON} bg-zinc-800 hover:bg-zinc-700`}>
+          <button type="button" onClick={stop} className="min-h-10 rounded-full bg-zinc-800 px-4 text-sm font-medium text-zinc-100 hover:bg-zinc-700">
             Stop camera
           </button>
-          {torch.supported && (
-            <button
-              type="button"
-              aria-pressed={torch.on}
-              onClick={() => void setTorchOn(!torch.on)}
-              className={`${BUTTON} ${torch.on ? 'bg-amber-400 text-zinc-950 hover:bg-amber-300' : 'bg-zinc-800 hover:bg-zinc-700'}`}
-            >
-              {torch.on ? 'Flashlight on' : 'Flashlight'}
-            </button>
-          )}
           {controls}
         </div>
       )}

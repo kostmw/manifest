@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent, type CSSProperties } from 'react';
 import type { FrameOutcome, ScanResult } from '../recognize/recognize.worker';
 import { useRecognizer } from '../recognize/useRecognizer';
 import { printingCode } from '../review/explain';
@@ -20,14 +20,17 @@ import {
   unlockAudio,
   type SoundMode,
 } from '../ui/feedback';
+import { Icon } from '../ui/icons';
+import { Sheet } from '../ui/Sheet';
 import { BUTTON_SECONDARY } from '../ui/styles';
 import { ADVICE_HINTS, QUALITY_HINTS } from '../vision/quality';
 import { CameraPreview } from './CameraPreview';
 import { countCopiesEnabled, setCountCopiesEnabled } from './copies';
 import { filesFromDrop, importable } from './importFiles';
 import { ImportPanel } from './ImportPanel';
+import { milestoneCrossed } from './milestones';
 import { copyRecent, pushRecent, removeRecent, undoRecent, useRecentScans, type RecentScan } from './recentScans';
-import { ScanSettings } from './ScanSettings';
+import { ScanSettings, settingsSummary } from './ScanSettings';
 import { TestLogPanel } from './TestLogPanel';
 import { useCamera, type Torch } from './useCamera';
 import { imports, useImport } from './useImport';
@@ -152,59 +155,84 @@ function Flash({ flash }: { flash: { kind: RecentScan['kind']; key: number } | n
       key={flash.key}
       aria-hidden="true"
       data-testid="scan-flash"
-      className={`scan-flash pointer-events-none absolute inset-0 rounded-xl ring-[10px] ring-inset ${flash.kind === 'added' ? 'ring-emerald-400' : 'ring-amber-400'}`}
+      className={`scan-flash pointer-events-none absolute inset-0 rounded-[1.375rem] ring-[10px] ring-inset ${flash.kind === 'added' ? 'ring-emerald-400' : 'ring-amber-400'}`}
     />
   );
 }
 
+const CONFETTI = [
+  { dx: '-70px', dy: '-60px', spin: '200deg', color: 'bg-amber-300' },
+  { dx: '80px', dy: '-70px', spin: '-160deg', color: 'bg-accent' },
+  { dx: '110px', dy: '10px', spin: '260deg', color: 'bg-sky-300' },
+  { dx: '-110px', dy: '20px', spin: '-220deg', color: 'bg-emerald-300' },
+  { dx: '40px', dy: '80px', spin: '180deg', color: 'bg-pink-400' },
+  { dx: '-40px', dy: '75px', spin: '-200deg', color: 'bg-amber-300' },
+  { dx: '0px', dy: '-90px', spin: '120deg', color: 'bg-emerald-300' },
+  { dx: '120px', dy: '-30px', spin: '-90deg', color: 'bg-pink-400' },
+];
+
+/** "50 cards!" with a burst of confetti over the camera. */
+function Milestone({ milestone }: { milestone: { count: number; key: number } | null }) {
+  if (!milestone) return null;
+  return (
+    <div key={milestone.key} aria-hidden="true" className="pointer-events-none absolute inset-0 z-10">
+      <div className="absolute top-1/2 left-1/2">
+        {CONFETTI.map((piece, index) => (
+          <span
+            key={index}
+            className={`confetti absolute size-2.5 rounded-sm ${piece.color}`}
+            style={{ '--dx': piece.dx, '--dy': piece.dy, '--spin': piece.spin } as CSSProperties}
+          />
+        ))}
+      </div>
+      <p className="milestone-pop absolute top-1/2 left-1/2 rounded-2xl bg-accent px-5 py-2.5 font-display text-3xl font-bold whitespace-nowrap text-accent-ink shadow-lg">
+        {milestone.count} cards!
+      </p>
+    </div>
+  );
+}
+
+/** The last few cards scanned. Tap one to choose it for Undo (or, waiting for review, to open it). */
 function RecentStrip({
   recent,
-  onUndo,
-  onOpenReview,
+  selected,
+  onSelect,
 }: {
   recent: readonly RecentScan[];
-  onUndo: (entry: RecentScan) => void;
-  onOpenReview: (reviewId?: string) => void;
+  selected: RecentScan | null;
+  onSelect: (entry: RecentScan) => void;
 }) {
   if (recent.length === 0) return null;
   return (
-    <ol aria-label="Last cards scanned" className="grid grid-cols-5 gap-2">
+    <ol aria-label="Last cards scanned" className="flex gap-2">
       {recent.map((entry) => {
         const label = entry.name ?? 'Unreadable card';
+        const chosen = selected?.id === entry.id;
         return (
-          <li key={entry.id} className="flex min-w-0 flex-col gap-1">
+          <li key={entry.id} className="w-[3.6rem] flex-none">
             <button
               type="button"
-              onClick={entry.kind === 'review' ? () => onOpenReview(entry.reviewId) : undefined}
-              aria-label={entry.kind === 'review' ? `Review ${label}` : `${label}${entry.code ? `, ${entry.code}` : ''}, added`}
-              className={`relative overflow-hidden rounded-md ring-2 ${entry.kind === 'added' ? 'ring-emerald-500/70' : 'ring-amber-400/80'}`}
+              aria-pressed={chosen}
+              onClick={() => onSelect(entry)}
+              aria-label={entry.kind === 'review' ? `${label}, waiting for review` : `${label}${entry.code ? `, ${entry.code}` : ''}, added`}
+              className={`relative block w-full overflow-hidden rounded-md ring-2 transition ${
+                entry.kind === 'added' ? 'ring-emerald-400/80' : 'ring-amber-400/90'
+              } ${chosen ? 'ring-offset-2 ring-offset-[#121216]' : 'opacity-80'}`}
             >
+              <span className="sr-only">{label}</span>
               {entry.thumb ? (
                 <img src={entry.thumb} alt="" className="aspect-[488/680] w-full bg-zinc-800 object-cover" />
               ) : (
                 <span className="block aspect-[488/680] w-full bg-zinc-800" />
               )}
               <span
-                className={`absolute top-1 right-1 flex size-5 items-center justify-center rounded-full text-xs font-bold ${
+                className={`absolute top-0.5 right-0.5 flex size-4 items-center justify-center rounded-full text-[10px] font-bold ${
                   entry.kind === 'added' ? 'bg-emerald-400 text-zinc-950' : 'bg-amber-400 text-zinc-950'
                 }`}
               >
                 {entry.kind === 'added' ? '✓' : '?'}
               </span>
             </button>
-            <p className="truncate text-[11px] leading-tight text-zinc-300" title={label}>
-              {label}
-            </p>
-            <div className="flex gap-1">
-              <button
-                type="button"
-                aria-label={`Undo ${label}`}
-                onClick={() => onUndo(entry)}
-                className="min-h-9 flex-1 rounded-md bg-zinc-800 text-xs text-zinc-300 hover:bg-zinc-700"
-              >
-                Undo
-              </button>
-            </div>
           </li>
         );
       })}
@@ -271,6 +299,31 @@ export function Scanner({
   const [importRefused, setImportRefused] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [folders] = useState(canPickFolders);
+  const photoId = useId();
+  const importId = useId();
+  const folderId = useId();
+  const [photoMenu, setPhotoMenu] = useState(false);
+  const [sheet, setSheet] = useState<'batch' | 'scanner' | null>(null);
+  /** The card chosen in the strip for Undo; the newest when none (or it has gone). */
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const newestId = recent[0]?.id;
+  useEffect(() => setSelectedId(null), [newestId]);
+  /** "50 cards!" for a moment when the count passes a milestone (not when a batch opens). */
+  const [milestone, setMilestone] = useState<{ count: number; key: number } | null>(null);
+  const countRef = useRef<{ batchId: string | null; total: number } | null>(null);
+  useEffect(() => {
+    const now = { batchId: batch?.id ?? null, total: cardCount + reviewCount };
+    const before = countRef.current;
+    countRef.current = now;
+    if (!before || before.batchId !== now.batchId) return;
+    const hit = milestoneCrossed(before.total, now.total);
+    if (hit) setMilestone({ count: hit, key: Date.now() });
+  }, [batch?.id, cardCount, reviewCount]);
+  useEffect(() => {
+    if (!milestone) return;
+    const timer = setTimeout(() => setMilestone(null), 1900);
+    return () => clearTimeout(timer);
+  }, [milestone]);
   const streaming = camera.state.status === 'live';
   useWakeLock(streaming);
   // The camera starting again (back from another tab, or after Stop camera) sees the card read
@@ -582,14 +635,40 @@ export function Scanner({
   const total = cardCount + reviewCount;
   const newestLive = recent[0]?.source === 'live' ? recent[0] : null;
   const newest = recent[0] ?? null;
-  const copyable = newest?.kind === 'added' && Boolean(newest.itemId);
+  // The card Undo (and +1) act on: the newest, unless another was tapped in the strip.
+  const selected = recent.find((entry) => entry.id === selectedId) ?? newest;
+  const copyable = selected !== null && selected === newest && selected.kind === 'added' && Boolean(selected.itemId);
   const hint = streaming && recognizer.status === 'ready' ? liveHint(frame, camera.torch, recent[0]?.kind === 'added') : null;
+  const importing = imports.active && importView?.job.batchId === batch?.id;
+  const ready = recognizer.status === 'ready';
+
+  /** What just happened (announced), and what to do now. On the camera while it runs; under it otherwise. */
+  const status = (
+    <div className="flex flex-col gap-0.5">
+      {/* Only cards filed are announced; the hint changes too often to read out. */}
+      <div role="status" aria-live="polite">
+        {showingLast && (
+          <p className={`flex items-center gap-2 font-semibold ${streaming ? 'text-[15px] leading-snug' : 'text-xl'} ${last.entry.kind === 'added' ? 'text-emerald-300' : 'text-amber-300'}`}>
+            {last.entry.kind === 'added' && <Icon name="check" size={20} strokeWidth={2.6} />}
+            <span className="min-w-0">
+              {last.entry.kind === 'added'
+                ? `Added ${last.entry.name}${last.entry.code ? ` · ${last.entry.code}` : ''}`
+                : last.entry.name
+                  ? `Check later: ${last.entry.name}?`
+                  : "Couldn't read that one: it's waiting in Review"}
+            </span>
+          </p>
+        )}
+      </div>
+      {hint && <p className={showingLast ? 'text-xs text-zinc-300' : 'text-sm leading-snug font-medium text-zinc-50'}>{hint}</p>}
+    </div>
+  );
 
   return (
     // Any tap here may unlock sound: browsers only allow audio that a tap started. A touch counts
     // as one when it ends (pointerup), not when it starts.
     <div
-      className={`flex flex-col gap-3 ${dragging ? 'rounded-xl outline-2 outline-offset-4 outline-emerald-400 outline-dashed' : ''}`}
+      className={`flex flex-col gap-3 ${dragging ? 'rounded-xl outline-2 outline-offset-4 outline-accent outline-dashed' : ''}`}
       onPointerUp={unlockAudio}
       onKeyDown={unlockAudio}
       // On a computer, photos or a folder dropped anywhere on the Scan tab are imported.
@@ -624,83 +703,46 @@ export function Scanner({
         </div>
       )}
 
-      {batch && <ScanSettings batch={batch} />}
-
-      <div className="flex items-end gap-3">
-        <p className="flex items-baseline gap-2">
-          <span data-testid="scan-counter" className={`text-5xl font-bold tabular-nums ${flash ? 'scan-bump' : ''}`} key={flash?.key}>
-            {total}
-          </span>
-          <span className="text-sm text-zinc-400">
-            scanned · {cardCount} in {batch?.name ?? 'this batch'}
-          </span>
-        </p>
-        {reviewCount > 0 && (
-          <button type="button" onClick={() => onOpenReview()} className="ml-auto min-h-11 rounded-lg bg-amber-400/15 px-3 text-sm font-medium text-amber-300 hover:bg-amber-400/25">
-            {reviewCount} to review ›
-          </button>
-        )}
-      </div>
-
-      {importView && (
-        <ImportPanel
-          view={importView}
-          activeBatchId={batch?.id ?? null}
-          onPickAgain={canImport ? () => importInputRef.current?.click() : null}
-          onOpenReview={() => onOpenReview()}
-        />
-      )}
-
-      {/* What just happened, and what to do about it: above the camera, so it shows without scrolling while it runs. */}
-      <div className="flex min-h-14 flex-col gap-1">
-        {/* Only cards filed are announced; the hint changes too often to read out. */}
-        <div role="status" aria-live="polite">
-          {showingLast && (
-            <p className={`text-xl font-semibold ${last.entry.kind === 'added' ? 'text-emerald-300' : 'text-amber-300'}`}>
-              {last.entry.kind === 'added'
-                ? `Added ${last.entry.name}${last.entry.code ? ` · ${last.entry.code}` : ''}`
-                : last.entry.name
-                  ? `Check later: ${last.entry.name}?`
-                  : "Couldn't read that one: it's waiting in Review"}
-            </p>
-          )}
-        </div>
-        {hint && <p className={showingLast ? 'text-sm text-zinc-400' : 'text-base text-zinc-200'}>{hint}</p>}
-      </div>
-      {newest && (
-        <div className="flex gap-3">
-          {copyable && (
-            <button
-              type="button"
-              onClick={() => copy(newest)}
-              aria-label={`One more ${newest.name ?? 'card'}`}
-              className="flex min-h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg bg-emerald-800 px-3 text-base font-semibold text-emerald-50 hover:bg-emerald-700"
-            >
-              <span className="flex-none">+1</span>
-              <span className="truncate">{newest.name}</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => undo(newest)}
-            aria-label={`Undo ${newest.name ?? 'Unreadable card'}`}
-            className={`min-h-12 rounded-lg bg-zinc-800 px-4 text-base text-zinc-200 hover:bg-zinc-700 ${copyable ? 'flex-none' : 'flex-1'}`}
-          >
-            Undo {copyable ? '' : (newest.name ?? 'last card')}
-          </button>
-        </div>
-      )}
-
       <CameraPreview
         camera={camera}
         videoRef={videoRef}
         onStart={unlockAudio}
-        // The tabs, counter, status lines, buttons and the controls under the camera fit beside it on a phone.
-        maxHeight="max(36vh, calc(100dvh - 24rem))"
+        // The tabs, the buttons and the strip of cards under the camera fit beside it on a phone.
+        maxHeight="max(36vh, calc(100dvh - 21rem))"
         overlay={
           <>
             <Outline frame={frame} />
             <Flash flash={flash} />
+            <div className="pointer-events-none absolute inset-x-3 bottom-3 pr-14">
+              <div className="rounded-2xl bg-black/70 px-3 py-2 backdrop-blur-sm">{status}</div>
+            </div>
+          </>
+        }
+        badges={
+          <>
+            <p className="pointer-events-none absolute top-3 left-3 z-10 flex items-baseline gap-1.5 rounded-2xl bg-black/70 px-3 pt-1 pb-1.5 backdrop-blur-sm">
+              <span
+                data-testid="scan-counter"
+                key={flash?.key}
+                className={`font-display text-[2.6rem] leading-none font-bold tracking-tight tabular-nums ${flash ? 'scan-bump' : ''} ${
+                  flash?.kind === 'added' && showingLast ? 'text-emerald-300' : 'text-white'
+                }`}
+              >
+                {total}
+              </span>
+              <span className="text-sm text-zinc-300">{total === 1 ? 'card' : 'cards'}</span>
+            </p>
+            {reviewCount > 0 && (
+              <button
+                type="button"
+                onClick={() => onOpenReview()}
+                className="absolute top-3.5 right-3 z-10 flex min-h-10 items-center gap-1 rounded-full bg-amber-400 px-3.5 text-sm font-semibold text-zinc-950 hover:bg-amber-300"
+              >
+                {reviewCount} to review
+                <Icon name="chevron" size={16} strokeWidth={2.6} />
+              </button>
+            )}
+            <Milestone milestone={milestone} />
           </>
         }
         controls={
@@ -713,12 +755,166 @@ export function Scanner({
               setSound(next);
               unlockAudio();
             }}
-            className={`${BUTTON_SECONDARY}`}
+            className="min-h-10 rounded-full bg-zinc-800 px-4 text-sm font-medium text-zinc-100 hover:bg-zinc-700"
           >
             {sound === 'off' ? 'Sound off' : 'Sound on'}
           </button>
         }
       />
+
+      {!streaming && showingLast && status}
+
+      {/* The batch's settings in one line, photos, and the scanner's own settings. */}
+      <div className="flex gap-2">
+        {batch && (
+          <button
+            type="button"
+            onClick={() => setSheet('batch')}
+            aria-label={`Batch settings: ${settingsSummary(batch)}`}
+            className={`flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border bg-zinc-900 px-3.5 text-left text-sm font-medium ${
+              batch.settings.lockSets?.length || batch.settings.foil ? 'border-accent/60' : 'border-zinc-800'
+            }`}
+          >
+            <span className="text-accent">
+              <Icon name="sliders" size={18} strokeWidth={2.2} />
+            </span>
+            <span className="truncate">{settingsSummary(batch)}</span>
+          </button>
+        )}
+        <div className="relative">
+          <button
+            type="button"
+            aria-label="Add from photos"
+            aria-expanded={photoMenu}
+            onClick={() => setPhotoMenu((open) => !open)}
+            className={`flex size-11 items-center justify-center rounded-xl border ${photoMenu ? 'border-accent bg-accent-soft text-accent' : 'border-zinc-800 bg-zinc-900 text-zinc-100'}`}
+          >
+            <Icon name="photo" size={20} />
+          </button>
+          {photoMenu && (
+            <div className="absolute right-0 bottom-full z-20 mb-2 flex w-64 flex-col gap-1 rounded-2xl border border-zinc-800 bg-[#1c1c22] p-2 shadow-xl">
+              <label htmlFor={photoId} onClick={() => setTimeout(() => setPhotoMenu(false))} className={`flex min-h-11 items-center rounded-lg px-3 text-sm font-medium hover:bg-zinc-800 ${ready ? 'cursor-pointer' : 'pointer-events-none opacity-60'}`}>
+                Scan a photo
+              </label>
+              <label htmlFor={importId} onClick={() => setTimeout(() => setPhotoMenu(false))} className={`flex min-h-11 items-center rounded-lg px-3 text-sm font-medium hover:bg-zinc-800 ${canImport ? 'cursor-pointer' : 'pointer-events-none opacity-60'}`}>
+                {importing ? 'Import more photos' : 'Import photos'}
+              </label>
+              {folders && (
+                <label htmlFor={folderId} onClick={() => setTimeout(() => setPhotoMenu(false))} className={`flex min-h-11 items-center rounded-lg px-3 text-sm font-medium hover:bg-zinc-800 ${canImport ? 'cursor-pointer' : 'pointer-events-none opacity-60'}`}>
+                  Import a folder
+                </label>
+              )}
+              <p className="px-3 pt-1 pb-1.5 text-xs leading-relaxed text-zinc-400">
+                Import reads many photos one after another{folders ? ', or drop them here' : ''}: from Photos, Files, or a scanner’s pages.
+              </p>
+            </div>
+          )}
+        </div>
+        <button
+          type="button"
+          aria-label="Scanner settings"
+          onClick={() => setSheet('scanner')}
+          className="flex size-11 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900 text-zinc-100"
+        >
+          <Icon name="gear" size={20} />
+        </button>
+        {/* Always here (the menu only points at them), so a photo can be picked however the menu was closed. */}
+        <input
+          id={photoId}
+          type="file"
+          accept="image/*"
+          aria-label="Scan a photo"
+          className="sr-only"
+          disabled={!ready}
+          onChange={(event) => {
+            setPhotoMenu(false);
+            void onPhoto(event);
+          }}
+        />
+        <input
+          id={importId}
+          ref={importInputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          aria-label="Import photos"
+          className="sr-only"
+          disabled={!canImport}
+          onChange={(event) => {
+            setPhotoMenu(false);
+            onImport(event);
+          }}
+        />
+        {folders && (
+          <input
+            id={folderId}
+            ref={(input) => input?.setAttribute('webkitdirectory', '')}
+            type="file"
+            multiple
+            aria-label="Import a folder"
+            className="sr-only"
+            disabled={!canImport}
+            onChange={(event) => {
+              setPhotoMenu(false);
+              onImport(event);
+            }}
+          />
+        )}
+      </div>
+
+      {(recent.length > 0 || selected) && (
+        <div className="flex flex-col gap-2.5">
+          <RecentStrip recent={recent} selected={selected} onSelect={(entry) => setSelectedId(entry.id)} />
+          {selected && (
+            <div className="flex gap-2">
+              {copyable && (
+                <button
+                  type="button"
+                  onClick={() => copy(selected)}
+                  aria-label={`One more ${selected.name ?? 'card'}`}
+                  className="flex min-h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-xl bg-accent px-3 text-base font-semibold text-accent-ink hover:bg-accent-strong"
+                >
+                  <span className="flex-none">+1</span>
+                  <span className="truncate">{selected.name}</span>
+                </button>
+              )}
+              {selected.kind === 'review' && (
+                <button
+                  type="button"
+                  onClick={() => onOpenReview(selected.reviewId)}
+                  className="flex min-h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-xl bg-amber-400 px-3 text-base font-semibold text-zinc-950 hover:bg-amber-300"
+                >
+                  <span className="truncate">Review {selected.name ?? 'it'}</span>
+                  <Icon name="chevron" size={18} strokeWidth={2.6} />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => undo(selected)}
+                aria-label={`Undo ${selected.name ?? 'Unreadable card'}`}
+                className={`min-h-12 min-w-0 rounded-xl bg-zinc-800 px-4 text-base text-zinc-100 hover:bg-zinc-700 ${copyable || selected.kind === 'review' ? 'flex-none' : 'flex-1 truncate'}`}
+              >
+                Undo {copyable || selected.kind === 'review' ? '' : (selected.name ?? 'last card')}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {importView && (
+        <ImportPanel
+          view={importView}
+          activeBatchId={batch?.id ?? null}
+          onPickAgain={canImport ? () => importInputRef.current?.click() : null}
+          onOpenReview={() => onOpenReview()}
+        />
+      )}
+      {importBusyElsewhere && <p className="text-xs text-amber-300">Another batch’s import is still running: it has to finish or be cancelled first.</p>}
+      {importRefused && (
+        <p role="alert" className="text-sm text-amber-300">
+          Couldn’t start the import. Your browser’s storage may be full or blocked.
+        </p>
+      )}
 
       {/* Once, after the first card: the silent switch mutes the beeps, and the way round it is tucked away. */}
       {streaming && recent.length > 0 && sound === 'on' && !tipDismissed && silentSwitchMatters() && (
@@ -759,9 +955,8 @@ export function Scanner({
       )}
       {!batch && <p className="text-sm text-amber-300">Cards can't be saved until on-device storage works.</p>}
 
-      <RecentStrip recent={recent} onUndo={undo} onOpenReview={onOpenReview} />
       {removed && (
-        <div role="status" className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-30 px-4">
+        <div role="status" className="fixed inset-x-0 bottom-[calc(var(--nav)+0.75rem)] z-30 px-4">
           <div className="mx-auto flex max-w-3xl items-center gap-3 rounded-xl bg-zinc-100 p-3 text-sm text-zinc-900 shadow-lg">
             <span className="min-w-0 flex-1 truncate">Removed {removed.name}</span>
             <button
@@ -771,7 +966,7 @@ export function Scanner({
                 setRemoved(null);
                 void putBack().catch(() => setSaveFailed(true));
               }}
-              className="min-h-11 rounded-lg px-3 font-semibold text-sky-800 hover:bg-zinc-200"
+              className="min-h-11 rounded-lg px-3 font-semibold text-violet-800 hover:bg-zinc-200"
             >
               Undo
             </button>
@@ -785,111 +980,59 @@ export function Scanner({
       )}
       {streaming && debug && <LiveDebug frame={frame} rate={rate} read={lastRead} recent={recent} repeats={repeats} />}
 
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap gap-2">
-          <label className={`${BUTTON_SECONDARY} ${recognizer.status === 'ready' ? 'cursor-pointer' : 'pointer-events-none opacity-60'}`}>
-            Scan a photo
-            <input
-              type="file"
-              accept="image/*"
-              aria-label="Scan a photo"
-              className="sr-only"
-              disabled={recognizer.status !== 'ready'}
-              onChange={(event) => void onPhoto(event)}
-            />
-          </label>
-          <label className={`${BUTTON_SECONDARY} ${canImport ? 'cursor-pointer' : 'pointer-events-none opacity-60'}`}>
-            {imports.active && importView?.job.batchId === batch?.id ? 'Import more photos' : 'Import photos'}
-            <input
-              ref={importInputRef}
-              type="file"
-              accept="image/*"
-              multiple
-              aria-label="Import photos"
-              className="sr-only"
-              disabled={!canImport}
-              onChange={onImport}
-            />
-          </label>
-          {folders && (
-            <label className={`${BUTTON_SECONDARY} ${canImport ? 'cursor-pointer' : 'pointer-events-none opacity-60'}`}>
-              Import a folder
-              <input
-                ref={(input) => input?.setAttribute('webkitdirectory', '')}
-                type="file"
-                multiple
-                aria-label="Import a folder"
-                className="sr-only"
-                disabled={!canImport}
-                onChange={onImport}
-              />
-            </label>
+      {photoState === 'reading' && <p className="text-sm text-zinc-400">Reading the photo…</p>}
+      {several && (
+        <div role="status" data-testid="photo-several" className="flex flex-col gap-2 rounded-xl bg-zinc-800/40 p-3 text-sm text-zinc-200">
+          <p className="font-semibold">
+            Found {several.found} cards in the photo: {several.added} added
+            {several.review > 0 ? `, ${several.review} waiting in Review` : ''}.
+          </p>
+          {several.partial > 0 && (
+            <p className="text-xs text-zinc-400">
+              {several.partial === 1 ? '1 card is' : `${several.partial} cards are`} cut off by the photo’s edge, so {several.partial === 1 ? 'it waits' : 'they wait'} in Review
+              to be checked.
+            </p>
+          )}
+          {several.unread.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="min-w-0 flex-1 text-xs text-zinc-400">
+                {several.unread.length === 1 ? '1 more outline' : `${several.unread.length} more outlines`} named no card: an empty pocket, or a card
+                it couldn’t read.
+              </p>
+              <button type="button" onClick={() => void reviewUnread()} className={BUTTON_SECONDARY}>
+                Review {several.unread.length === 1 ? 'it' : 'them'} anyway
+              </button>
+            </div>
+          )}
+          {several.review > 0 && (
+            <button type="button" onClick={() => onOpenReview()} className={`${BUTTON_SECONDARY} self-start`}>
+              Review ›
+            </button>
           )}
         </div>
-        <p className="text-xs text-zinc-500">
-          Import reads many photos one after another{folders ? ', or drop them here' : ''}: from Photos, Files, or a
-          scanner’s pages. Each card is added, or waits in Review if it isn’t sure.
+      )}
+      {photoState === 'no-card' && (
+        <p role="alert" className="text-sm text-amber-300">
+          Couldn't find a card in that photo. Its edges need to stand out: photograph one card on a plain background
+          that contrasts with it, with the card in the middle and a little space around it.
         </p>
-        {importBusyElsewhere && <p className="text-xs text-amber-300">Another batch’s import is still running: it has to finish or be cancelled first.</p>}
-        {importRefused && (
-          <p role="alert" className="text-sm text-amber-300">
-            Couldn’t start the import. Your browser’s storage may be full or blocked.
-          </p>
-        )}
-        {photoState === 'reading' && <p className="text-sm text-zinc-400">Reading the photo…</p>}
-        {several && (
-          <div role="status" data-testid="photo-several" className="flex flex-col gap-2 rounded-xl bg-zinc-800/40 p-3 text-sm text-zinc-200">
-            <p className="font-semibold">
-              Found {several.found} cards in the photo: {several.added} added
-              {several.review > 0 ? `, ${several.review} waiting in Review` : ''}.
-            </p>
-            {several.partial > 0 && (
-              <p className="text-xs text-zinc-400">
-                {several.partial === 1 ? '1 card is' : `${several.partial} cards are`} cut off by the photo’s edge, so {several.partial === 1 ? 'it waits' : 'they wait'} in Review
-                to be checked.
-              </p>
-            )}
-            {several.unread.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="min-w-0 flex-1 text-xs text-zinc-400">
-                  {several.unread.length === 1 ? '1 more outline' : `${several.unread.length} more outlines`} named no card: an empty pocket, or a card
-                  it couldn’t read.
-                </p>
-                <button type="button" onClick={() => void reviewUnread()} className={BUTTON_SECONDARY}>
-                  Review {several.unread.length === 1 ? 'it' : 'them'} anyway
-                </button>
-              </div>
-            )}
-            {several.review > 0 && (
-              <button type="button" onClick={() => onOpenReview()} className={`${BUTTON_SECONDARY} self-start`}>
-                Review ›
-              </button>
-            )}
-          </div>
-        )}
-        {photoState === 'no-card' && (
-          <p role="alert" className="text-sm text-amber-300">
-            Couldn't find a card in that photo. Its edges need to stand out: photograph one card on a plain background
-            that contrasts with it, with the card in the middle and a little space around it.
-          </p>
-        )}
-        {photoState === 'failed' && (
-          <p role="alert" className="text-sm text-amber-300">
-            That file couldn't be read as an image.
-          </p>
-        )}
-        {!photoReview && debug && lastRead && !streaming && (
-          <p data-testid="debug-result" className="font-mono text-xs break-words text-zinc-500">
-            {formatTimings(lastRead)} ms
-          </p>
-        )}
-      </div>
+      )}
+      {photoState === 'failed' && (
+        <p role="alert" className="text-sm text-amber-300">
+          That file couldn't be read as an image.
+        </p>
+      )}
+      {!photoReview && debug && lastRead && !streaming && (
+        <p data-testid="debug-result" className="font-mono text-xs break-words text-zinc-500">
+          {formatTimings(lastRead)} ms
+        </p>
+      )}
 
       {photoReview && batch && (
         <section
           aria-label="Scan result"
           ref={photoReviewRef}
-          className="flex scroll-mt-16 flex-col gap-3 rounded-xl bg-zinc-800/40 p-3"
+          className="flex scroll-mt-4 flex-col gap-3 rounded-xl bg-zinc-800/40 p-3"
         >
           <ReviewCard
             batch={batch}
@@ -913,78 +1056,87 @@ export function Scanner({
         </section>
       )}
 
-      <section aria-label="Sound" className="flex flex-col gap-1 text-xs text-zinc-400">
-        {/* The label above, the select full width: beside it, it was wider than a 320 px screen. */}
-        <label className="flex flex-col gap-1">
-          Sound
-          <select
-            value={sound}
-            onChange={(event) => {
-              const next = event.target.value as SoundMode;
-              setSoundMode(next);
-              setSound(next);
-              unlockAudio();
-            }}
-            className="min-h-11 w-full rounded-md border border-zinc-700 bg-zinc-950 px-2 text-base text-zinc-100 sm:text-sm"
-          >
-            <option value="on">On (the silent switch mutes it)</option>
-            <option value="always">On, even in silent mode (pauses music)</option>
-            <option value="off">Off</option>
-          </select>
-        </label>
-        <p>
-          A high beep means the card was added; two lower notes mean it waits for review.
-          {canVibrate() ? ' The phone also vibrates.' : ' This browser can’t vibrate (iPhones can’t from a web page), so the frame flashes instead.'}
-        </p>
-      </section>
+      {batch && (
+        <Sheet open={sheet === 'batch'} onClose={() => setSheet(null)} title="Batch settings">
+          <p className="-mt-2 text-sm text-zinc-400">For the cards scanned into {batch.name}.</p>
+          <ScanSettings batch={batch} />
+        </Sheet>
+      )}
 
-      <section aria-label="Counting" className="flex flex-col gap-1 text-xs text-zinc-500">
-        <label className="flex min-h-11 items-center gap-2">
-          <input
-            type="checkbox"
-            checked={copies}
-            onChange={(event) => {
-              setCountCopiesEnabled(event.target.checked);
-              setCopies(event.target.checked);
-            }}
-          />
-          Count a copy put straight on top (testing)
-        </label>
-        <p>
-          Off: an identical copy counts once the card under it was taken away or covered by your hand for a moment, or
-          with +1. On: putting it straight on top counts too, but nudging a card may then count it again.
-        </p>
-      </section>
+      <Sheet open={sheet === 'scanner'} onClose={() => setSheet(null)} title="Scanner settings">
+        <section aria-label="Sound" className="flex flex-col gap-1 text-xs text-zinc-400">
+          {/* The label above, the select full width: beside it, it was wider than a 320 px screen. */}
+          <label className="flex flex-col gap-1 text-sm font-medium text-zinc-200">
+            Sound
+            <select
+              value={sound}
+              onChange={(event) => {
+                const next = event.target.value as SoundMode;
+                setSoundMode(next);
+                setSound(next);
+                unlockAudio();
+              }}
+              className="min-h-11 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2 text-base font-normal text-zinc-100 sm:text-sm"
+            >
+              <option value="on">On (the silent switch mutes it)</option>
+              <option value="always">On, even in silent mode (pauses music)</option>
+              <option value="off">Off</option>
+            </select>
+          </label>
+          <p>
+            A high beep means the card was added; two lower notes mean it waits for review.
+            {canVibrate() ? ' The phone also vibrates.' : ' This browser can’t vibrate (iPhones can’t from a web page), so the frame flashes instead.'}
+          </p>
+        </section>
 
-      {/* For phone tests: a home-screen app has no address bar for ?debug=1. */}
-      <details className="text-xs text-zinc-500">
-        <summary className="flex min-h-11 cursor-pointer items-center select-none">Debugging</summary>
-        <div className="mt-1 flex flex-col gap-2">
-          <label className="flex min-h-11 items-center gap-2">
+        <section aria-label="Counting" className="flex flex-col gap-1 text-xs text-zinc-400">
+          <label className="flex min-h-11 items-center gap-2 text-sm text-zinc-200">
             <input
               type="checkbox"
-              checked={debug}
+              checked={copies}
               onChange={(event) => {
-                setDebugEnabled(event.target.checked);
-                setDebug(event.target.checked);
+                setCountCopiesEnabled(event.target.checked);
+                setCopies(event.target.checked);
               }}
             />
-            Show timings
+            Count a copy put straight on top (testing)
           </label>
-          <label className="flex min-h-11 items-center gap-2">
-            <input
-              type="checkbox"
-              checked={sharper}
-              onChange={(event) => {
-                setCameraResolution(event.target.checked ? 1080 : 720);
-                setSharper(event.target.checked);
-              }}
-            />
-            Sharper camera (1080p; slower, applies when the camera next starts)
-          </label>
-          <TestLogPanel />
-        </div>
-      </details>
+          <p>
+            Off: an identical copy counts once the card under it was taken away or covered by your hand for a moment, or
+            with +1. On: putting it straight on top counts too, but nudging a card may then count it again.
+          </p>
+        </section>
+
+        {/* For phone tests: a home-screen app has no address bar for ?debug=1. */}
+        <details className="rounded-xl bg-zinc-800/40 text-xs text-zinc-400">
+          <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-medium text-zinc-200 select-none">Debugging</summary>
+          <div className="flex flex-col gap-2 px-3 pb-3">
+            <label className="flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                checked={debug}
+                onChange={(event) => {
+                  setDebugEnabled(event.target.checked);
+                  setDebug(event.target.checked);
+                }}
+              />
+              Show timings
+            </label>
+            <label className="flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                checked={sharper}
+                onChange={(event) => {
+                  setCameraResolution(event.target.checked ? 1080 : 720);
+                  setSharper(event.target.checked);
+                }}
+              />
+              Sharper camera (1080p; slower, applies when the camera next starts)
+            </label>
+            <TestLogPanel />
+          </div>
+        </details>
+      </Sheet>
     </div>
   );
 }

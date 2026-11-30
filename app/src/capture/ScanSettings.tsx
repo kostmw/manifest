@@ -141,11 +141,11 @@ export function ScanSettings({ batch }: { batch: Batch }) {
         type="button"
         aria-expanded={editingSets}
         onClick={() => setEditingSets((open) => !open)}
-        className={`${CHIP} ${locked.length ? 'ring-1 ring-amber-400/70' : ''}`}
+        className={`${CHIP} ${locked.length ? 'ring-1 ring-accent/70' : ''}`}
       >
         Sets: {locked.length ? locked.map((code) => code.toUpperCase()).join(', ') : 'any'}
       </button>
-      <label className={`${CHIP} cursor-pointer ${foil ? 'ring-1 ring-amber-400/70' : ''}`}>
+      <label className={`${CHIP} cursor-pointer ${foil ? 'ring-1 ring-accent/70' : ''}`}>
         <input
           type="checkbox"
           // iOS 17.4+ draws a switch, and taps on it get the system's haptic tick.
@@ -155,7 +155,7 @@ export function ScanSettings({ batch }: { batch: Batch }) {
             setFoil(event.target.checked);
             void updateBatchSettings(batch.id, { foil: event.target.checked });
           }}
-          className="size-5 accent-amber-400"
+          className="size-5 accent-[#a99bff]"
         />
         All foil
       </label>
@@ -186,4 +186,15 @@ export function ScanSettings({ batch }: { batch: Batch }) {
       {editingSets && <SetLockEditor batch={batch} onClose={() => setEditingSets(false)} />}
     </section>
   );
+}
+
+/** The batch's scan settings in a few words, for the button that opens them: "TRK · Nonfoil · EN · NM". */
+export function settingsSummary(batch: Batch): string {
+  const locked = batch.settings.lockSets ?? [];
+  return [
+    locked.length ? locked.map((code) => code.toUpperCase()).join(', ') : 'Any set',
+    batch.settings.foil === true ? 'All foil' : 'Nonfoil',
+    batch.settings.defaultLang.toUpperCase(),
+    batch.settings.defaultCondition.toUpperCase(),
+  ].join(' · ');
 }

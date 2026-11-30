@@ -34,14 +34,29 @@ async function openBatch(page: Page) {
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: /^Batch/ }).click();
 }
 
-async function openSettings(page: Page) {
-  await page.getByText('Batch settings').click();
+/** New batch, its settings, merge and backup open in a sheet from the ⋯ button. */
+async function openOptions(page: Page) {
+  if ((await page.getByRole('dialog', { name: 'Batch options' }).count()) === 0) await page.getByRole('button', { name: 'Batch options' }).click();
 }
 
+async function openSettings(page: Page) {
+  await openOptions(page);
+  await page.getByText('Batch settings', { exact: true }).click();
+}
+
+async function closeSheet(page: Page) {
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+}
+
+/** Export opens in a sheet, its formats a set of tiles. */
 async function exportAs(page: Page, formatLabel: RegExp) {
-  const select = page.getByRole('combobox', { name: 'Format' });
-  const value = await select.locator('option', { hasText: formatLabel }).getAttribute('value');
-  await select.selectOption(value!);
+  if ((await page.getByRole('dialog', { name: /^Export/ }).count()) === 0) {
+    await page.locator('dialog[open]').evaluateAll((dialogs) => dialogs.forEach((dialog) => (dialog as HTMLDialogElement).close()));
+    await page.getByRole('button', { name: 'Export list' }).click();
+  }
+  await page.getByRole('group', { name: 'Format' }).locator('label').filter({ hasText: formatLabel }).click();
+  await expect(page.getByRole('group', { name: 'Format' }).getByRole('radio', { name: formatLabel })).toBeChecked();
   return page.getByTestId('export-preview');
 }
 
@@ -170,6 +185,7 @@ test('copies the export to the clipboard', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await add(page, 'sol ring', 'Sol Ring', 'Add CMM 410 Nonfoil');
   await openBatch(page);
+  await exportAs(page, /^Plain list/);
   await page.getByRole('button', { name: 'Copy' }).click();
   await expect(page.getByText('Copied to clipboard.')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('1 Sol Ring\n');
@@ -199,6 +215,7 @@ test('edits quantity, finish and condition, and the export follows', async ({ pa
 
   const preview = await exportAs(page, /^Moxfield/);
   await expect(preview).toContainText('"2","0","Sol Ring","cmm","Good (Lightly Played)","German","foil"');
+  await closeSheet(page);
 
   await page.getByRole('button', { name: 'Remove Sol Ring' }).click();
   await expect(page.getByText('This batch is empty.')).toBeVisible();
@@ -212,6 +229,7 @@ test('applies the batch defaults to new cards', async ({ page }) => {
   await openSettings(page);
   await page.getByRole('combobox', { name: 'Language for new cards' }).selectOption('ja');
   await page.getByRole('combobox', { name: 'Condition for new cards' }).selectOption('HP');
+  await closeSheet(page);
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Search' }).click();
 
   await add(page, 'sol ring', 'Sol Ring', 'Add CMM 410 Nonfoil');
@@ -223,6 +241,7 @@ test('applies the batch defaults to new cards', async ({ page }) => {
 test('keeps batches after a reload, and keeps them separate', async ({ page }) => {
   await add(page, 'sol ring', 'Sol Ring', 'Add CMM 410 Nonfoil');
   await openBatch(page);
+  await openOptions(page);
   await page.getByRole('button', { name: 'New batch' }).click();
   await expect(page.getByText('This batch is empty.')).toBeVisible();
 
@@ -311,6 +330,7 @@ test('changes the printing of a card in the batch', async ({ page }) => {
 test('merges one batch into another', async ({ page }) => {
   await add(page, 'sol ring', 'Sol Ring', 'Add CMM 410 Nonfoil');
   await openBatch(page);
+  await openOptions(page);
   await page.getByRole('button', { name: 'New batch' }).click();
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Search' }).click();
   await add(page, 'sol ring', 'Sol Ring', 'Add CMM 410 Nonfoil');
@@ -318,6 +338,7 @@ test('merges one batch into another', async ({ page }) => {
   await openBatch(page);
   await expect(page.getByTestId('batch-total')).toHaveText('2 cards');
 
+  await openOptions(page);
   await page.getByText('Merge, back up, restore').click();
   await page.getByRole('combobox', { name: 'Merge another batch into this one' }).selectOption({ label: 'My first batch' });
   page.once('dialog', (dialog) => void dialog.accept());
@@ -345,10 +366,12 @@ test('backs up every batch to a file and restores it after the data is gone', as
   await page.getByRole('button', { name: 'Delete batch' }).click();
   await expect(page.getByText('This batch is empty.')).toBeVisible();
 
+  await openOptions(page);
   await page.getByText('Merge, back up, restore').click();
   page.once('dialog', (dialog) => void dialog.accept());
   await page.getByLabel('Restore from backup').setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(backup) });
   await expect(page.getByText('Restored 1 batch, 1 card and 0 to review.')).toBeVisible();
+  await closeSheet(page);
   await page.getByRole('combobox', { name: 'Current batch' }).selectOption({ label: 'Box 3' });
   await expect(page.getByTestId('batch-total')).toHaveText('1 card');
   await editRow(page, 'Sol Ring');
@@ -357,6 +380,7 @@ test('backs up every batch to a file and restores it after the data is gone', as
 
 test('refuses a file that is not a backup', async ({ page }) => {
   await openBatch(page);
+  await openOptions(page);
   await page.getByText('Merge, back up, restore').click();
   await page.getByLabel('Restore from backup').setInputFiles({ name: 'list.json', mimeType: 'application/json', buffer: Buffer.from('{"cards":[]}') });
   await expect(page.getByRole('alert')).toContainText("This file isn't a Manifest backup.");

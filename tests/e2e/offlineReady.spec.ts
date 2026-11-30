@@ -66,12 +66,14 @@ test('after a single visit, every part of the app works offline', async ({ page,
   });
 
   // Locking the batch to a set (the set list).
+  await page.getByRole('button', { name: /^Batch settings:/ }).click();
   const settings = page.getByRole('region', { name: 'Scan settings' });
   await settings.getByRole('button', { name: 'Sets: any' }).click();
   await settings.getByRole('combobox', { name: 'Add a set' }).fill('m11');
   await settings.getByRole('option', { name: /^M11 · Magic 2011/ }).click();
   await settings.getByRole('button', { name: 'Done' }).click();
   await expect(settings.getByRole('button', { name: 'Sets: M11' })).toBeVisible();
+  await page.keyboard.press('Escape');
 
   // Manual search of a card never opened, and adding it to the batch.
   await choose(page, 'demonic tutor', 'Demonic Tutor');
@@ -80,18 +82,19 @@ test('after a single visit, every part of the app works offline', async ({ page,
 
   // Every export.
   await nav(page).getByRole('button', { name: /^Batch/ }).click();
-  const format = page.getByRole('combobox', { name: 'Format' });
-  const formats = await format.locator('option').evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
-  expect(formats.length).toBeGreaterThanOrEqual(8);
-  for (const value of formats) {
-    await format.selectOption(value);
+  await page.getByRole('button', { name: 'Export list' }).click();
+  const formats = page.getByRole('group', { name: 'Format' }).locator('label');
+  expect(await formats.count()).toBeGreaterThanOrEqual(8);
+  for (const format of await formats.all()) {
+    await format.click();
     await expect(page.getByTestId('export-preview')).toContainText(/Demonic Tutor|Aether Vial/);
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download' }).click()]);
     expect(download.suggestedFilename()).toBeTruthy();
   }
 
-  // None of it needed the network.
-  expect(failed.filter((path) => path.includes('/data/') || path.includes('/ocr/'))).toEqual([]);
+  // None of it needed the network. (The background check for a newer card index, 3 s after start, asks
+  // for manifest.json and expects to fail offline: it isn't something the app needed.)
+  expect(failed.filter((path) => (path.includes('/data/') && !path.endsWith('/data/manifest.json')) || path.includes('/ocr/'))).toEqual([]);
 });
 
 test('shows the first download as it goes', async ({ page, context }) => {
