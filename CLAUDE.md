@@ -143,7 +143,7 @@ All exports aggregate duplicates (grouped by printing or by name, selectable). E
 |---|---|
 | **Plain list** (`.txt`) | `1 Sol Ring`: works almost everywhere, including EDHREC's card clipboard and AI chats. Use the front-face name for DFCs |
 | **Detailed list** (`.txt`, Moxfield/Arena style) | `1 Sol Ring (CMM) 410`, with ` *F*` for foil and ` *E*` for etched foil |
-| **Markdown for AI** (`.md`) | Title, batch metadata, totals (cards, unique), a table `Qty \| Name \| Set \| # \| Finish \| Lang`, then a fenced plain-list block ready to paste. Optional columns: type line, color identity, mana value (from the index; makes AI deck help much better) |
+| **Markdown** (`.md`, for AI chats) | Title, batch metadata, totals (cards, unique), a table `Qty \| Name \| Set \| # \| Finish \| Lang`, then a fenced plain-list block ready to paste. Optional columns: type line, color identity, mana value (from the index; makes AI deck help much better) |
 | **Moxfield collection CSV** | Verify column headers against a real Moxfield export before shipping |
 | **ManaBox CSV**, **Deckbox CSV**, **Archidekt collection CSV** | Same: verify each against a real export/import before marking done |
 | **Archidekt deck list** (`.txt`) | `1x Sol Ring (cmm) 410 *F*`, Archidekt's own deck text export: lowercase set, full `A // B` names, `*E*` for etched. Archidekt's deck importer takes only pasted text or a `.txt` upload, never a CSV. The CSV goes to its separate collection importer |
@@ -621,6 +621,11 @@ The adapter is split in two. `buildIndex()` is in `scripts/games/`, because it n
   - **Tests:** each PR passed on Linux in Docker before merging (PR #28, the largest: 540 unit and 65 e2e). New e2e: the scanner works offline after one visit; a build switch with blocked or mixed files; every part of the app offline after one visit.
   - **Needs a phone test:** offline after one visit (also after re-adding the Home Screen app: does iOS send Tesseract's nested worker through the service worker?), airplane mode after the nightly, a dropped connection mid-download, the first download's time on mobile data.
   - **Still to do in M6:** threshold tuning from the eval, accessibility, low-end device performance.
+- **Design pass (2026-12-01, not yet phone-tested).** UI only; recognition, counting and storage unchanged. Mockups and screenshots were approved by the owner first.
+  - Tabs at the bottom with icons (`App.tsx`, `ui/icons.tsx`); fixed bars and toasts sit above them via the CSS variable `--nav`.
+  - Scan is camera first: counter and "to review" on the camera, the hint over the picture while it runs. Batch scan settings open from one button in a bottom sheet (`ui/Sheet.tsx`, a modal `<dialog>`); sound, copy-on-top and Debugging sit behind the gear; Scan a photo, Import photos and Import a folder in a small menu (the file inputs stay in the page). One recent-cards strip: tap to choose, one +1 and one Undo.
+  - Brand: violet accent (`--color-accent` #a99bff in `index.css`; green still means added, amber review), Space Grotesk for headings and numbers (`@fontsource/space-grotesk`, latin 700 only, precached), a burst at 25, 50 and every 100 cards (`capture/milestones.ts`).
+  - Review has a count, a progress bar and "All clear!". Batch opens on totals, the name switches batches, ⋯ holds new batch, settings, merge and backup, and Export is a sheet of format tiles. "Markdown for AI" is now called "Markdown".
 
 ## Working agreements for Claude Code
 

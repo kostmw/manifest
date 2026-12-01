@@ -118,7 +118,7 @@ test('adds cards to a batch, and every export format shows them', async ({ page 
   await expect(preview).toContainText('1 Sol Ring (CMM) 410 *F*');
   await expect(preview).toContainText('1 Demonic Tutor (CMM) 509 *E*');
 
-  preview = await exportAs(page, /^Markdown for AI/);
+  preview = await exportAs(page, /^Markdown/);
   await expect(preview).toContainText('- Cards: 6');
   await expect(preview).toContainText('- Unique: 4');
   await expect(preview).toContainText('| Qty | Name | Set | # | Finish | Lang |');

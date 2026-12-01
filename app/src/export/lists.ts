@@ -57,7 +57,7 @@ export interface MarkdownOptions {
 export function markdownFormat({ formatLine, finishLabel, extraColumns }: MarkdownOptions): ExportFormat {
   return {
     id: 'markdown',
-    label: 'Markdown for AI',
+    label: 'Markdown',
     extension: 'md',
     mimeType: 'text/markdown',
     supportsGrouping: true,
