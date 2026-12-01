@@ -1,7 +1,19 @@
 @import 'tailwindcss';
+@import '@fontsource/space-grotesk/latin-700.css';
+
+/* The brand: a violet accent for actions and the current tab. Green still means "added", amber "waits for review". */
+@theme {
+  --color-accent: #a99bff;
+  --color-accent-strong: #c2b8ff;
+  --color-accent-ink: #16122b;
+  --color-accent-soft: #221f33;
+  --font-display: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+}
 
 :root {
   color-scheme: dark;
+  /* The bottom tab bar's height, safe area included: fixed bars and toasts sit above it. */
+  --nav: calc(4.25rem + env(safe-area-inset-bottom));
 }
 
 html,
@@ -11,7 +23,7 @@ body,
 }
 
 body {
-  background: var(--color-zinc-900);
+  background: #121216;
   color: var(--color-zinc-100);
   -webkit-tap-highlight-color: transparent;
 }
@@ -44,4 +56,67 @@ body {
   .scan-bump {
     animation: none;
   }
+}
+
+/* A milestone (25, 50, 100 cards…): confetti and a label over the camera. */
+@keyframes milestone-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-3deg) scale(0.6);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(-3deg) scale(1.08);
+  }
+  25% {
+    transform: translate(-50%, -50%) rotate(-3deg) scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-3deg) scale(1);
+  }
+}
+.milestone-pop {
+  animation: milestone-pop 1800ms ease-out forwards;
+}
+@keyframes confetti-fly {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) rotate(var(--spin));
+  }
+}
+.confetti {
+  animation: confetti-fly 1200ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .milestone-pop {
+    animation: scan-flash 1800ms ease-in forwards;
+    transform: translate(-50%, -50%) rotate(-3deg);
+  }
+  .confetti {
+    display: none;
+  }
+}
+
+/* A bottom sheet (ui/Sheet.tsx). */
+dialog.sheet {
+  margin: auto auto 0;
+  width: 100%;
+  max-width: 48rem;
+  max-height: 88dvh;
+  padding: 0;
+  border: 0;
+  border-radius: 1.5rem 1.5rem 0 0;
+  background: #17171c;
+  color: inherit;
+}
+dialog.sheet::backdrop {
+  background: rgb(0 0 0 / 0.6);
 }

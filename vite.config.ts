@@ -153,7 +153,7 @@ export default defineConfig({
         // then stay outside the service worker, which is why the OCR files are precached. Safe with
         // `prompt`: an update only activates when the user taps Reload, which reloads anyway.
         clientsClaim: true,
-        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2}'],
         // Listed rather than globbed: they're copied into dist after the bundle, and the wasm
         // and the model are over Workbox's size limit for globbed files.
         additionalManifestEntries: OCR_PRECACHED.map((file) => ({ url: `${OCR_DIR}/${file}`, revision: null })),

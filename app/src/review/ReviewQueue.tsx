@@ -179,13 +179,13 @@ export function ReviewQueue({ batch, startAt, onScan }: { batch: Batch; startAt?
   const undoBar = toast ? (
     <div
       role="status"
-      className={`fixed inset-x-0 z-30 px-4 ${addBarShown || effective.kind === 'one' ? 'bottom-[calc(env(safe-area-inset-bottom)+4.75rem)]' : 'bottom-[calc(env(safe-area-inset-bottom)+0.75rem)]'}`}
+      className={`fixed inset-x-0 z-30 px-4 ${addBarShown || effective.kind === 'one' ? 'bottom-[calc(var(--nav)+4.75rem)]' : 'bottom-[calc(var(--nav)+0.75rem)]'}`}
     >
       <div className="mx-auto flex max-w-3xl items-center gap-3 rounded-xl bg-zinc-100 p-3 text-sm text-zinc-900 shadow-lg">
         <span className="flex-1">
           Added {toast.count} {toast.count === 1 ? 'card' : 'cards'}
         </span>
-        <button type="button" onClick={() => void undoGroup()} className="min-h-11 rounded-lg px-3 font-semibold text-sky-800 hover:bg-zinc-200">
+        <button type="button" onClick={() => void undoGroup()} className="min-h-11 rounded-lg px-3 font-semibold text-violet-800 hover:bg-zinc-200">
           Undo
         </button>
       </div>
@@ -200,6 +200,7 @@ export function ReviewQueue({ batch, startAt, onScan }: { batch: Batch; startAt?
     return (
       <div className="flex flex-col gap-3">
         <OneByOneKeys order={order} index={index} go={go} />
+        <ReviewProgress left={reviews.length} done={done} />
         {undoLink}
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => setView({ kind: 'list' })} className={BUTTON_SECONDARY}>
@@ -308,7 +309,13 @@ export function ReviewQueue({ batch, startAt, onScan }: { batch: Batch; startAt?
 
   if (looksRight.length === 0 && needsLook.length === 0) {
     return (
-      <div className="flex flex-col items-start gap-2 rounded-xl bg-zinc-800/40 p-4">
+      <div className="flex flex-col items-center gap-3 rounded-3xl bg-zinc-800/40 px-5 py-10 text-center">
+        <span aria-hidden="true" className={`flex size-16 items-center justify-center rounded-full ${done > 0 ? 'bg-emerald-400 text-zinc-950' : 'bg-zinc-800 text-zinc-400'}`}>
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M5 12l5 5 9-10" />
+          </svg>
+        </span>
+        {done > 0 && <p className="font-display text-2xl font-bold">All clear!</p>}
         <p className="text-sm text-zinc-300">{done > 0 ? 'All done: nothing left to review.' : 'Nothing to review.'}</p>
         <p className="text-sm text-zinc-400">Cards the scanner wasn't sure of wait here for you to check.</p>
         {undoLink}
@@ -322,6 +329,7 @@ export function ReviewQueue({ batch, startAt, onScan }: { batch: Batch; startAt?
 
   return (
     <div className={`flex flex-col gap-4 ${addBarShown ? 'pb-28' : ''}`}>
+      <ReviewProgress left={reviews.length} done={done} />
       {undoLink}
       {bannerList}
       {failed && (
@@ -332,7 +340,7 @@ export function ReviewQueue({ batch, startAt, onScan }: { batch: Batch; startAt?
 
       {looksRight.length > 0 && (
         <section aria-label="Looks right" className="flex flex-col gap-2">
-          <h2 className="text-base font-semibold">Looks right ({looksRight.length})</h2>
+          <h2 className="text-sm font-semibold tracking-wide text-emerald-300 uppercase">Looks right ({looksRight.length})</h2>
           <p className="text-xs text-zinc-400">Check each guess against your scan. Tap ✗ Wrong on any guess that's wrong, then Add. Tap a card to look closer.</p>
           <ul className="flex flex-col gap-2">
             {looksRight.map((entry) => (
@@ -351,7 +359,7 @@ export function ReviewQueue({ batch, startAt, onScan }: { batch: Batch; startAt?
 
       {needsLook.length > 0 && (
         <section aria-label="Needs a look" className="flex flex-col gap-2">
-          <h2 className="text-base font-semibold">Needs a look ({needsLook.length})</h2>
+          <h2 className="text-sm font-semibold tracking-wide text-amber-300 uppercase">Needs a look ({needsLook.length})</h2>
           <p className="text-xs text-zinc-400">Tick Add on each guess that matches your scan, or tap a card to choose another printing or search.</p>
           <div className="flex flex-wrap gap-2">
             <button
@@ -386,7 +394,7 @@ export function ReviewQueue({ batch, startAt, onScan }: { batch: Batch; startAt?
       )}
 
       {addBarShown && (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-zinc-800 bg-zinc-900/95 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
+        <div className="fixed inset-x-0 bottom-[var(--nav)] z-20 border-t border-zinc-800 bg-[#121216]/95 px-4 py-3">
           <div className="mx-auto flex max-w-3xl">
             <button type="button" disabled={toAdd.length === 0 || adding} onClick={() => void addAll()} className={`${BUTTON_PRIMARY} min-h-12 flex-1`}>
               {toAdd.length === 0 ? 'Nothing to add' : `Add ${cardsToAdd} ${cardsToAdd === 1 ? 'card' : 'cards'}`}
@@ -396,6 +404,31 @@ export function ReviewQueue({ batch, startAt, onScan }: { batch: Batch; startAt?
       )}
       {undoBar}
     </div>
+  );
+}
+
+/** How many cards wait, and how far through them this visit is. */
+function ReviewProgress({ left, done }: { left: number; done: number }) {
+  const share = done + left > 0 ? done / (done + left) : 0;
+  return (
+    <header className="flex flex-col gap-2.5">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="font-display text-[1.75rem] leading-none font-bold tracking-tight">Review</h2>
+        <p className="text-sm text-zinc-300" data-testid="review-left">
+          <span className="font-display text-lg font-bold text-zinc-50 tabular-nums">{left}</span> left
+        </p>
+      </div>
+      <div
+        role="progressbar"
+        aria-label="Reviewed"
+        aria-valuemin={0}
+        aria-valuemax={done + left}
+        aria-valuenow={done}
+        className="h-2 overflow-hidden rounded-full bg-zinc-800"
+      >
+        <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${Math.max(share * 100, done > 0 ? 4 : 0)}%` }} />
+      </div>
+    </header>
   );
 }
 
