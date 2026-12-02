@@ -120,3 +120,263 @@ dialog.sheet {
 dialog.sheet::backdrop {
   background: rgb(0 0 0 / 0.6);
 }
+
+/*
+ * Tap feedback (drafts A1, A4, A5, B1, B3, C1, C3, D2, chosen by the owner on 2026-12-02).
+ * Reduce Motion keeps colour changes and fades only: nothing moves, scales or turns.
+ */
+:root {
+  --spring: cubic-bezier(0.34, 1.5, 0.55, 1);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* A1 + A4: a tapped tab's icon dips and springs back, and acts out its tab. */
+.tab-icon path {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes tab-pop {
+  0% { transform: scale(1); }
+  28% { transform: scale(0.8); }
+  62% { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+.tab-icon.play {
+  animation: tab-pop 440ms cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+@keyframes tab-scan-corners {
+  0% { transform: scale(1.25); }
+  55% { transform: scale(0.88); }
+  100% { transform: scale(1); }
+}
+@keyframes tab-scan-card {
+  0% { transform: scale(0.3); opacity: 0; }
+  60% { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.tab-icon-scan.play .part-0 { animation: tab-scan-corners 480ms var(--ease-out); }
+.tab-icon-scan.play .part-1 { animation: tab-scan-card 480ms var(--ease-out); }
+@keyframes draw-in {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+.tab-icon-review.play .part-1 {
+  stroke-dasharray: 1;
+  animation: draw-in 420ms 80ms var(--ease-out) both;
+}
+@keyframes tab-fan-front {
+  45% { transform: translate(3px, -3px) rotate(8deg); }
+}
+@keyframes tab-fan-back {
+  45% { transform: translate(-2px, 1px) rotate(-6deg); }
+}
+.tab-icon-batch.play .part-0 { animation: tab-fan-back 520ms var(--spring); }
+.tab-icon-batch.play .part-1 { animation: tab-fan-front 520ms var(--spring); }
+@keyframes tab-look {
+  30% { transform: rotate(-18deg) scale(1.08); }
+  65% { transform: rotate(10deg); }
+}
+.tab-icon-search.play .part-0 { animation: tab-look 520ms var(--ease-out); }
+
+/* A5: a tab's count bounces when it goes up, and "+1" floats off it. */
+@keyframes badge-bump {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.5); }
+  70% { transform: scale(0.92); }
+  100% { transform: scale(1); }
+}
+.badge-bump { animation: badge-bump 460ms var(--ease-out); }
+@keyframes badge-rise {
+  from { transform: translateY(0); opacity: 1; }
+  to { transform: translateY(-1.4rem); opacity: 0; }
+}
+.badge-rise { animation: badge-rise 800ms var(--ease-out) forwards; }
+
+/* B1: the gear turns while its sheet is open; sheets spring up, their rows follow in turn, and slide away fast. */
+.gear-turn > svg { transition: transform 520ms var(--spring); }
+.gear-turn[data-open] > svg { transform: rotate(90deg); }
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+@keyframes sheet-down {
+  from { transform: none; }
+  to { transform: translateY(100%); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+@keyframes fade-out {
+  to { opacity: 0; }
+}
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(10px); }
+}
+dialog.sheet[open] { animation: sheet-up 480ms cubic-bezier(0.32, 1.28, 0.5, 1); }
+dialog.sheet[open]::backdrop { animation: fade-in 300ms ease-out; }
+dialog.sheet[data-closing] { animation: sheet-down 200ms ease-in forwards; }
+dialog.sheet[data-closing]::backdrop { animation: fade-out 200ms ease-in forwards; }
+dialog.sheet[open]:not([data-closing]) .sheet-body > :nth-child(n + 2) { animation: rise-in 320ms var(--ease-out) var(--stagger, 290ms) both; }
+.sheet-body > :nth-child(2) { --stagger: 90ms; }
+.sheet-body > :nth-child(3) { --stagger: 140ms; }
+.sheet-body > :nth-child(4) { --stagger: 190ms; }
+.sheet-body > :nth-child(5) { --stagger: 240ms; }
+
+/* B3: a menu grows out of the button that opened it, its items following in turn. */
+@keyframes menu-grow {
+  from { opacity: 0; transform: scale(0.8) translateY(8px); }
+}
+@keyframes menu-item {
+  from { opacity: 0; transform: translateX(6px); }
+}
+.menu-grow {
+  transform-origin: 90% 100%;
+  animation: menu-grow 380ms var(--spring) both;
+}
+.menu-grow > * { animation: menu-item 300ms var(--ease-out) both; }
+.menu-grow > :nth-child(1) { animation-delay: 60ms; }
+.menu-grow > :nth-child(2) { animation-delay: 105ms; }
+.menu-grow > :nth-child(3) { animation-delay: 150ms; }
+.menu-grow > :nth-child(n + 4) { animation-delay: 195ms; }
+
+/* C1: a switch (ui/Switch.tsx). The knob springs across and stretches; a ring pulses out when it turns on. */
+.switch {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: 3rem;
+  height: 1.75rem;
+}
+.switch input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.switch input:disabled { cursor: not-allowed; }
+.switch-track {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--color-zinc-600);
+  transition: background-color 240ms;
+}
+.switch input:checked + .switch-track { background: var(--color-accent); }
+.switch input:disabled + .switch-track { opacity: 0.5; }
+.switch input:focus-visible + .switch-track {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.switch-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  background: #fafafa;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  transition: transform 420ms var(--spring);
+}
+.switch input:checked + .switch-track .switch-thumb { transform: translateX(20px); }
+@keyframes switch-stretch-on {
+  40% { width: 30px; }
+}
+@keyframes switch-stretch-off {
+  40% { width: 30px; }
+}
+@keyframes switch-ring {
+  from { box-shadow: 0 0 0 0 rgb(169 155 255 / 0.6); }
+  to { box-shadow: 0 0 0 9px rgb(169 155 255 / 0); }
+}
+.switch.touched input:checked + .switch-track { animation: switch-ring 520ms var(--ease-out); }
+.switch.touched input:checked + .switch-track .switch-thumb { animation: switch-stretch-on 300ms ease-out; }
+.switch.touched input:not(:checked) + .switch-track .switch-thumb { animation: switch-stretch-off 300ms ease-out; }
+
+/* C3: a button that did its job turns green for a moment and says so (ui/DoneButton.tsx). */
+.done-button { transition: background-color 200ms, color 200ms, transform 100ms ease-out; }
+.done-button:active { transform: scale(0.96); }
+.done-button[data-done] {
+  background: var(--color-emerald-400);
+  color: var(--color-emerald-950);
+}
+.done-button[data-done] path {
+  stroke-dasharray: 1;
+  animation: draw-in 340ms var(--ease-out) both;
+}
+.press { transition: transform 100ms ease-out, border-color 150ms, background-color 150ms; }
+.press:active { transform: scale(0.96); }
+
+/* D2: the sound switch over the camera; the speaker's waves come and go, a stroke crosses it out when off. */
+.sound-waves path.wave {
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+  transition: opacity 150ms, transform 150ms;
+}
+.sound-waves[data-off] path.wave { opacity: 0; transform: scale(0.5); }
+.sound-waves:not([data-off]) path.wave {
+  transition: opacity 200ms, transform 340ms var(--spring);
+}
+.sound-waves:not([data-off]) path.wave + path.wave { transition-delay: 70ms; }
+.sound-waves path.slash {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 260ms var(--ease-out);
+}
+.sound-waves:not([data-off]) path.slash { stroke-dashoffset: 1; transition-duration: 120ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-icon.play,
+  .tab-icon.play path,
+  .badge-bump,
+  .switch-track,
+  .switch-thumb,
+  .menu-grow > *,
+  dialog.sheet[open] .sheet-body > * {
+    animation: none !important;
+  }
+  .badge-rise { display: none; }
+  .gear-turn > svg,
+  .switch-thumb,
+  .sound-waves path.wave { transition: none; }
+  .gear-turn[data-open] > svg { transform: none; }
+  dialog.sheet[open] { animation: fade-in 200ms ease-out; }
+  .menu-grow { animation: fade-in 150ms ease-out; }
+  .done-button:active,
+  .press:active { transform: none; }
+  .done-button[data-done] path { animation: none; }
+  .sound-waves[data-off] path.wave { transform: none; }
+}
+
+/* C2c: the set lock is a checklist that stays put; a ticked set's circle fills and its tick draws in. */
+.set-tick {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--color-zinc-600);
+  border-radius: 999px;
+  color: var(--color-accent-ink);
+  transition: background-color 200ms, border-color 200ms, transform 300ms var(--spring);
+}
+.set-tick path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.set-ticked .set-tick {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  transform: scale(1.1);
+}
+.set-ticked .set-tick path { animation: draw-in 300ms 80ms var(--ease-out) forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .set-ticked .set-tick { transform: none; }
+  .set-ticked .set-tick path { animation: none; stroke-dashoffset: 0; }
+}

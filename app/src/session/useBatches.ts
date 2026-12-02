@@ -43,7 +43,10 @@ export function useBatches() {
     writeStoredId(id);
   }, []);
 
-  return { batches: batches ?? [], active, items: items ?? [], reviewCount: reviewCount ?? 0, selectBatch, storageFailed };
+  // False until the active batch's cards and reviews have been counted (the tab badges don't bounce on load).
+  const counted = items !== undefined && reviewCount !== undefined;
+
+  return { batches: batches ?? [], active, items: items ?? [], reviewCount: reviewCount ?? 0, counted, selectBatch, storageFailed };
 }
 
 export type BatchesState = ReturnType<typeof useBatches>;

@@ -157,7 +157,7 @@ test('explains what to do while no card is in view of the camera', async ({ page
   await page.getByRole('button', { name: 'Start camera' }).click();
   // Chromium's fake camera shows a test pattern, not a card.
   await expect(page.getByText(/^Slide a card into view/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Sound on' })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Sound', exact: true })).toBeChecked();
 });
 
 test("says it couldn't read a card, with a hint, and keeps it for review", async ({ page }) => {
@@ -223,7 +223,8 @@ test('locks the batch to a set, which settles look-alike printings', async ({ pa
   await settings.getByRole('button', { name: 'Sets: any' }).click();
   await settings.getByRole('combobox', { name: 'Add a set' }).fill('m11');
   await settings.getByRole('option', { name: /^M11 · Magic 2011/ }).click();
-  await expect(settings.getByRole('list', { name: 'Locked sets' })).toContainText('M11');
+  await expect(settings.getByRole('option', { name: /^M11 · Magic 2011/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(settings.getByText('1 set locked: M11')).toBeVisible();
   await settings.getByRole('button', { name: 'Done' }).click();
   await expect(settings.getByRole('button', { name: 'Sets: M11' })).toBeVisible();
   await closeSheet(page);
