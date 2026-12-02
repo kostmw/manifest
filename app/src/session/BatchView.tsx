@@ -5,6 +5,7 @@ import { settingsSummary } from '../capture/ScanSettings';
 import { thumbnailUrl } from '../games/indexClient';
 import { getGame } from '../games/registry';
 import { PrintingPicker } from '../search/PrintingPicker';
+import { DoneLabel, useDoneFlash } from '../ui/DoneButton';
 import { Icon } from '../ui/icons';
 import { Sheet } from '../ui/Sheet';
 import { BUTTON_DANGER, BUTTON_PRIMARY, BUTTON_SECONDARY, FIELD, LABEL } from '../ui/styles';
@@ -181,6 +182,9 @@ function ManageBatches({ state, batch }: { state: BatchesState; batch: Batch }) 
   const [mergeFrom, setMergeFrom] = useState('');
   const [message, setMessage] = useState<{ text: string; failed: boolean } | null>(null);
   const source = others.find((candidate) => candidate.id === mergeFrom) ?? others[0];
+  const merged = useDoneFlash();
+  const backedUp = useDoneFlash();
+  const sharedBackup = useDoneFlash();
 
   const merge = async () => {
     if (!source) return;
@@ -189,6 +193,7 @@ function ManageBatches({ state, batch }: { state: BatchesState; batch: Batch }) 
       await mergeBatches(source.id, batch.id);
       setMergeFrom('');
       setMessage({ text: `Merged “${source.name}” into “${batch.name}”.`, failed: false });
+      merged.flash('Merged');
     } catch {
       setMessage({ text: "Couldn't merge the batches.", failed: true });
     }
@@ -199,10 +204,14 @@ function ManageBatches({ state, batch }: { state: BatchesState; batch: Batch }) 
       const text = JSON.stringify(await createBackup());
       const fileName = backupFileName();
       if (share) {
-        if (await shareText(fileName, text, 'application/json')) setMessage({ text: 'Backup shared.', failed: false });
+        if (await shareText(fileName, text, 'application/json')) {
+          setMessage({ text: 'Backup shared.', failed: false });
+          sharedBackup.flash('Shared');
+        }
       } else {
         downloadText(fileName, text, 'application/json');
         setMessage({ text: `Saved ${fileName}.`, failed: false });
+        backedUp.flash('Backup saved');
       }
     } catch {
       setMessage({ text: "Couldn't make the backup.", failed: true });
@@ -246,8 +255,8 @@ function ManageBatches({ state, batch }: { state: BatchesState; batch: Batch }) 
                 ))}
               </select>
             </label>
-            <button type="button" onClick={() => void merge()} className={BUTTON_SECONDARY}>
-              Merge
+            <button type="button" onClick={() => void merge()} data-done={merged.done ? '' : undefined} className={`${BUTTON_SECONDARY} done-button`}>
+              <DoneLabel done={merged.done}>Merge</DoneLabel>
             </button>
           </div>
         )}
@@ -257,12 +266,12 @@ function ManageBatches({ state, batch }: { state: BatchesState; batch: Batch }) 
             review, so nothing is lost if the browser's storage is cleared.
           </p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => void backup(false)} className={BUTTON_SECONDARY}>
-              Download backup
+            <button type="button" onClick={() => void backup(false)} data-done={backedUp.done ? '' : undefined} className={`${BUTTON_SECONDARY} done-button`}>
+              <DoneLabel done={backedUp.done}>Download backup</DoneLabel>
             </button>
             {canShare() && (
-              <button type="button" onClick={() => void backup(true)} className={BUTTON_SECONDARY}>
-                Share backup
+              <button type="button" onClick={() => void backup(true)} data-done={sharedBackup.done ? '' : undefined} className={`${BUTTON_SECONDARY} done-button`}>
+                <DoneLabel done={sharedBackup.done}>Share backup</DoneLabel>
               </button>
             )}
             <label className={`${BUTTON_SECONDARY} cursor-pointer`}>

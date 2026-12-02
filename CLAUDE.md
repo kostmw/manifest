@@ -626,6 +626,14 @@ The adapter is split in two. `buildIndex()` is in `scripts/games/`, because it n
   - Scan is camera first: counter and "to review" on the camera, the hint over the picture while it runs. Batch scan settings open from one button in a bottom sheet (`ui/Sheet.tsx`, a modal `<dialog>`); sound, copy-on-top and Debugging sit behind the gear; Scan a photo, Import photos and Import a folder in a small menu (the file inputs stay in the page). One recent-cards strip: tap to choose, one +1 and one Undo.
   - Brand: violet accent (`--color-accent` #a99bff in `index.css`; green still means added, amber review), Space Grotesk for headings and numbers (`@fontsource/space-grotesk`, latin 700 only, precached), a burst at 25, 50 and every 100 cards (`capture/milestones.ts`).
   - Review has a count, a progress bar and "All clear!". Batch opens on totals, the name switches batches, ⋯ holds new batch, settings, merge and backup, and Export is a sheet of format tiles. "Markdown for AI" is now called "Markdown".
+- **Tap feedback (2026-12-02, not yet phone-tested).** UI only. Drafts were shown as live demos and a walkthrough video, and the owner picked them first.
+  - Tabs: a tapped icon dips and springs back and acts out its tab (`TabIcon` in `ui/icons.tsx`: Scan's frame closes on a card, Review's tick draws, Batch's cards fan, Search's lens looks around). A count that goes up bounces with a "+1" (`ui/TabBadge.tsx`; never on load, a batch switch or a drop).
+  - Sheets spring up with their rows in turn and slide away (`ui/Sheet.tsx` closes after 200 ms); the gear turns while Scanner settings is open; the photo menu grows from its button.
+  - Switches (`ui/Switch.tsx`): a real checkbox with iOS's `switch` attribute, invisible over a drawn track, so labels, tests and the haptic tick still work. Used for All foil, copy-on-top and Sound.
+  - Sound over the camera is a switch with a speaker icon, crossed out when off (it was a "Sound on"/"Sound off" button that read like an instruction).
+  - Copy, Download, Share, Merge and the backup buttons turn green with a tick and say what happened (`ui/DoneButton.tsx`); the status text stays.
+  - The set lock is a checklist that stays put: search results stay in place, ticked ones fill violet, and "N sets locked" bounces.
+  - All in `index.css`; with Reduce Motion, only colour changes and fades.
 
 ## Working agreements for Claude Code
 

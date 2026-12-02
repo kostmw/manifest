@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getGame } from '../games/registry';
 import type { Batch, BatchItem } from '../session/types';
+import { DoneLabel, useDoneFlash } from '../ui/DoneButton';
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, FIELD, LABEL } from '../ui/styles';
 import { aggregate } from './aggregate';
 import { canShare, downloadText, exportFileName, shareText } from './deliver';
@@ -12,6 +13,9 @@ export function ExportPanel({ batch, items }: { batch: Batch; items: readonly Ba
   const [groupBy, setGroupBy] = useState<GroupBy>('printing');
   const [extraColumnIds, setExtraColumnIds] = useState<string[]>([]);
   const [status, setStatus] = useState('');
+  const copied = useDoneFlash();
+  const downloaded = useDoneFlash();
+  const shared = useDoneFlash();
 
   const format = game.exportFormats.find((candidate) => candidate.id === formatId) ?? game.exportFormats[0]!;
 
@@ -36,6 +40,7 @@ export function ExportPanel({ batch, items }: { batch: Batch; items: readonly Ba
     try {
       await navigator.clipboard.writeText(output);
       setStatus('Copied to clipboard.');
+      copied.flash('Copied');
     } catch {
       setStatus("Couldn't copy. Use Download instead.");
     }
@@ -43,7 +48,10 @@ export function ExportPanel({ batch, items }: { batch: Batch; items: readonly Ba
 
   const share = async () => {
     try {
-      if (await shareText(fileName, output, format.mimeType)) setStatus('Shared.');
+      if (await shareText(fileName, output, format.mimeType)) {
+        setStatus('Shared.');
+        shared.flash('Shared');
+      }
     } catch {
       setStatus("Couldn't share. Use Download instead.");
     }
@@ -61,7 +69,7 @@ export function ExportPanel({ batch, items }: { batch: Batch; items: readonly Ba
           return (
             <label
               key={candidate.id}
-              className={`flex min-h-14 cursor-pointer flex-col justify-center gap-0.5 rounded-xl border-2 px-3 py-2 ${
+              className={`press flex min-h-14 cursor-pointer flex-col justify-center gap-0.5 rounded-xl border-2 px-3 py-2 ${
                 chosen ? 'border-accent bg-accent-soft' : 'border-zinc-800 bg-zinc-900 hover:border-zinc-700'
               }`}
             >
@@ -116,19 +124,33 @@ export function ExportPanel({ batch, items }: { batch: Batch; items: readonly Ba
       </pre>
 
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => void copy()} className={`${BUTTON_PRIMARY} min-h-12 flex-1 text-base font-semibold`}>
-          Copy
+        <button
+          type="button"
+          onClick={() => void copy()}
+          data-done={copied.done ? '' : undefined}
+          className={`${BUTTON_PRIMARY} done-button min-h-12 flex-1 text-base font-semibold`}
+        >
+          <DoneLabel done={copied.done}>Copy</DoneLabel>
         </button>
         <button
           type="button"
-          onClick={() => downloadText(fileName, output, format.mimeType)}
-          className={`${BUTTON_SECONDARY} min-h-12`}
+          onClick={() => {
+            downloadText(fileName, output, format.mimeType);
+            downloaded.flash('Downloaded');
+          }}
+          data-done={downloaded.done ? '' : undefined}
+          className={`${BUTTON_SECONDARY} done-button min-h-12`}
         >
-          Download
+          <DoneLabel done={downloaded.done}>Download</DoneLabel>
         </button>
         {canShare() && (
-          <button type="button" onClick={() => void share()} className={`${BUTTON_SECONDARY} min-h-12`}>
-            Share
+          <button
+            type="button"
+            onClick={() => void share()}
+            data-done={shared.done ? '' : undefined}
+            className={`${BUTTON_SECONDARY} done-button min-h-12`}
+          >
+            <DoneLabel done={shared.done}>Share</DoneLabel>
           </button>
         )}
         <p aria-live="polite" className="w-full text-sm text-emerald-300 empty:hidden">

@@ -35,3 +35,40 @@ export function Icon({ name, size = 22, strokeWidth = 1.9 }: { name: IconName; s
     </svg>
   );
 }
+
+/**
+ * The bottom tabs' icons, drawn in parts so that each can act out its tab when tapped (`play` changes
+ * each tap: index.css's `.tab-icon` rules): Scan's frame closes on a card, Review's tick draws
+ * itself, Batch's cards fan out, Search's lens looks around.
+ */
+const TAB_PARTS = {
+  scan: ['M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2', 'M9 8h6v8H9z'],
+  review: ['M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9', 'M9 11l3 3 8-8'],
+  batch: ['M4 7v14h12', 'M8 3h11v16H8z'],
+  search: ['M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20 20l-4-4'],
+} as const;
+
+export type TabIconName = keyof typeof TAB_PARTS;
+
+export function TabIcon({ name, strokeWidth, play }: { name: TabIconName; strokeWidth: number; play: number }) {
+  return (
+    <svg
+      // A new key restarts the animation; 0 (never tapped) has none, so nothing moves on load.
+      key={play}
+      width={24}
+      height={24}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={`tab-icon tab-icon-${name} flex-none ${play > 0 ? 'play' : ''}`}
+    >
+      {TAB_PARTS[name].map((d, i) => (
+        <path key={i} className={`part-${i}`} d={d} pathLength={name === 'review' && i === 1 ? 1 : undefined} />
+      ))}
+    </svg>
+  );
+}

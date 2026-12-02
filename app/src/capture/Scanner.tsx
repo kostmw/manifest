@@ -22,6 +22,7 @@ import {
 } from '../ui/feedback';
 import { Icon } from '../ui/icons';
 import { Sheet } from '../ui/Sheet';
+import { Switch } from '../ui/Switch';
 import { BUTTON_SECONDARY } from '../ui/styles';
 import { ADVICE_HINTS, QUALITY_HINTS } from '../vision/quality';
 import { CameraPreview } from './CameraPreview';
@@ -245,8 +246,6 @@ function canPickFolders(): boolean {
   if (typeof window === 'undefined' || !window.matchMedia?.('(pointer: fine)').matches) return false;
   return 'webkitdirectory' in document.createElement('input');
 }
-
-const SOUND_LABELS: Record<SoundMode, string> = { off: 'Sound off', on: 'Sound on', always: 'Sound on, even in silent mode' };
 
 export function Scanner({
   batch,
@@ -746,19 +745,24 @@ export function Scanner({
           </>
         }
         controls={
-          <button
-            type="button"
-            aria-label={SOUND_LABELS[sound]}
-            onClick={() => {
-              const next: SoundMode = sound === 'off' ? 'on' : 'off';
-              setSoundMode(next);
-              setSound(next);
-              unlockAudio();
-            }}
-            className="min-h-10 rounded-full bg-zinc-800 px-4 text-sm font-medium text-zinc-100 hover:bg-zinc-700"
+          // A switch, so its state reads at a glance: lit with sound waves when on, struck through when off.
+          <label
+            className={`flex min-h-10 cursor-pointer items-center gap-2 rounded-full bg-zinc-900/85 py-1 pr-1.5 pl-3 text-sm font-semibold transition-colors ${
+              sound === 'off' ? 'text-zinc-400' : 'text-accent-strong'
+            }`}
           >
-            {sound === 'off' ? 'Sound off' : 'Sound on'}
-          </button>
+            <SpeakerIcon off={sound === 'off'} />
+            Sound
+            <Switch
+              checked={sound !== 'off'}
+              onChange={(on) => {
+                const next: SoundMode = on ? 'on' : 'off';
+                setSoundMode(next);
+                setSound(next);
+                unlockAudio();
+              }}
+            />
+          </label>
         }
       />
 
@@ -771,7 +775,7 @@ export function Scanner({
             type="button"
             onClick={() => setSheet('batch')}
             aria-label={`Batch settings: ${settingsSummary(batch)}`}
-            className={`flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border bg-zinc-900 px-3.5 text-left text-sm font-medium ${
+            className={`press flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border bg-zinc-900 px-3.5 text-left text-sm font-medium ${
               batch.settings.lockSets?.length || batch.settings.foil ? 'border-accent/60' : 'border-zinc-800'
             }`}
           >
@@ -787,12 +791,12 @@ export function Scanner({
             aria-label="Add from photos"
             aria-expanded={photoMenu}
             onClick={() => setPhotoMenu((open) => !open)}
-            className={`flex size-11 items-center justify-center rounded-xl border ${photoMenu ? 'border-accent bg-accent-soft text-accent' : 'border-zinc-800 bg-zinc-900 text-zinc-100'}`}
+            className={`press flex size-11 items-center justify-center rounded-xl border ${photoMenu ? 'border-accent bg-accent-soft text-accent' : 'border-zinc-800 bg-zinc-900 text-zinc-100'}`}
           >
             <Icon name="photo" size={20} />
           </button>
           {photoMenu && (
-            <div className="absolute right-0 bottom-full z-20 mb-2 flex w-64 flex-col gap-1 rounded-2xl border border-zinc-800 bg-[#1c1c22] p-2 shadow-xl">
+            <div className="menu-grow absolute right-0 bottom-full z-20 mb-2 flex w-64 flex-col gap-1 rounded-2xl border border-zinc-800 bg-[#1c1c22] p-2 shadow-xl">
               <label htmlFor={photoId} onClick={() => setTimeout(() => setPhotoMenu(false))} className={`flex min-h-11 items-center rounded-lg px-3 text-sm font-medium hover:bg-zinc-800 ${ready ? 'cursor-pointer' : 'pointer-events-none opacity-60'}`}>
                 Scan a photo
               </label>
@@ -814,7 +818,8 @@ export function Scanner({
           type="button"
           aria-label="Scanner settings"
           onClick={() => setSheet('scanner')}
-          className="flex size-11 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900 text-zinc-100"
+          data-open={sheet === 'scanner' ? '' : undefined}
+          className="press gear-turn flex size-11 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900 text-zinc-100"
         >
           <Icon name="gear" size={20} />
         </button>
@@ -1090,16 +1095,15 @@ export function Scanner({
         </section>
 
         <section aria-label="Counting" className="flex flex-col gap-1 text-xs text-zinc-400">
-          <label className="flex min-h-11 items-center gap-2 text-sm text-zinc-200">
-            <input
-              type="checkbox"
+          <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm text-zinc-200">
+            Count a copy put straight on top (testing)
+            <Switch
               checked={copies}
-              onChange={(event) => {
-                setCountCopiesEnabled(event.target.checked);
-                setCopies(event.target.checked);
+              onChange={(on) => {
+                setCountCopiesEnabled(on);
+                setCopies(on);
               }}
             />
-            Count a copy put straight on top (testing)
           </label>
           <p>
             Off: an identical copy counts once the card under it was taken away or covered by your hand for a moment, or
@@ -1138,5 +1142,29 @@ export function Scanner({
         </details>
       </Sheet>
     </div>
+  );
+}
+
+/** A speaker: sound waves while on, crossed out while off (index.css's `.sound-waves`). */
+function SpeakerIcon({ off }: { off: boolean }) {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      data-off={off ? '' : undefined}
+      className="sound-waves flex-none"
+    >
+      <path d="M4 9h3l5-4v14l-5-4H4z" />
+      <path className="wave" d="M15.5 9.5a3.5 3.5 0 0 1 0 5" />
+      <path className="wave" d="M18 7a7 7 0 0 1 0 10" />
+      <path className="slash" pathLength={1} d="M3 3l18 18" />
+    </svg>
   );
 }

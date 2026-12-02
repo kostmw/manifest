@@ -4,7 +4,8 @@ import { ReviewQueue } from './review/ReviewQueue';
 import { AddCards } from './search/AddCards';
 import { BatchView } from './session/BatchView';
 import { useBatches } from './session/useBatches';
-import { Icon, type IconName } from './ui/icons';
+import { TabIcon, type TabIconName } from './ui/icons';
+import { TabBadge } from './ui/TabBadge';
 import { LegalFooter } from './ui/LegalFooter';
 import { OfflineNotice } from './ui/OfflineStatus';
 import { UpdateBanner } from './ui/UpdateBanner';
@@ -35,11 +36,13 @@ export function App() {
   };
   /** The scanned card to show first when the review queue opens from the scanner. */
   const [reviewStart, setReviewStart] = useState<string | null>(null);
+  /** How many times each tab was tapped, so its icon plays again on every tap (never on load). */
+  const [taps, setTaps] = useState<Record<Tab, number>>({ add: 0, batch: 0, review: 0, scan: 0 });
   const batches = useBatches();
   const total = batches.items.reduce((sum, item) => sum + item.qty, 0);
 
   // Short labels, the counts in a badge that is never cut off (a long label hid them: "Review (…").
-  const tabs: { id: Tab; label: string; icon: IconName; count: number }[] = [
+  const tabs: { id: Tab; label: string; icon: TabIconName; count: number }[] = [
     { id: 'scan', label: 'Scan', icon: 'scan', count: 0 },
     { id: 'review', label: 'Review', icon: 'review', count: batches.reviewCount },
     { id: 'batch', label: 'Batch', icon: 'batch', count: total },
@@ -66,22 +69,15 @@ export function App() {
               onClick={() => {
                 setReviewStart(null);
                 setTab(id);
+                setTaps((current) => ({ ...current, [id]: current[id] + 1 }));
               }}
               className={`flex min-w-0 flex-col items-center justify-center gap-1 text-xs transition-colors ${
                 tab === id ? 'font-semibold text-accent' : 'font-medium text-zinc-400 hover:text-zinc-200'
               }`}
             >
               <span className="relative">
-                <Icon name={icon} size={24} strokeWidth={tab === id ? 2.2 : 1.9} />
-                {count > 0 && (
-                  <span
-                    className={`absolute -top-1.5 left-4 min-w-[1.15rem] rounded-full px-1.5 text-center text-[11px] leading-[1.15rem] font-bold tabular-nums ${
-                      id === 'review' ? 'bg-amber-400 text-zinc-950' : 'bg-zinc-600 text-zinc-50'
-                    }`}
-                  >
-                    {count > 999 ? '999+' : count}
-                  </span>
-                )}
+                <TabIcon name={icon} strokeWidth={tab === id ? 2.2 : 1.9} play={taps[id]} />
+                <TabBadge count={count} tone={id === 'review' ? 'review' : 'plain'} scope={batches.active?.id ?? null} counted={batches.counted} />
               </span>
               <span className="truncate">{label}</span>
             </button>
