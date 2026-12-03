@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
+  RETRY_DELAYS_MS,
   candidateUrl,
   downloadFile,
   fileUrl,
@@ -123,8 +124,15 @@ function setup(deployed: Build = A) {
   const server = new FakeServer();
   server.deploy(deployed);
   const announced: string[] = [];
-  const deps = { store, fetch: server.fetch, base: BASE, announce: (m: IndexManifest) => void announced.push(m.buildDate) };
-  return { store, server, announced, deps };
+  const waits: number[] = [];
+  const deps = {
+    store,
+    fetch: server.fetch,
+    base: BASE,
+    announce: (m: IndexManifest) => void announced.push(m.buildDate),
+    wait: async (ms: number) => void waits.push(ms),
+  };
+  return { store, server, announced, deps, waits };
 }
 
 /** The app on build A, all of it downloaded. */
@@ -243,6 +251,26 @@ describe('updateBuild', () => {
     server.flaky.set('printings.mtg.02.json', 2);
     expect((await updateBuild(deps)).kind).toBe('switched');
     expect(server.requests.filter((name) => name === 'printings.mtg.02.json')).toHaveLength(3);
+  });
+
+  it('waits before trying a file again, longer the second time', async () => {
+    const s = await onA();
+    s.server.deploy(B);
+    s.server.flaky.set('printings.mtg.02.json', 2);
+    expect((await updateBuild(s.deps)).kind).toBe('switched');
+    expect(s.waits).toEqual(RETRY_DELAYS_MS);
+  });
+
+  it('never switches back to an older build (a stale manifest from a CDN edge)', async () => {
+    const s = await onA();
+    s.server.deploy(B);
+    expect((await updateBuild(s.deps)).kind).toBe('switched');
+    s.announced.length = 0;
+    s.server.deploy(A);
+    expect((await updateBuild(s.deps)).kind).toBe('up-to-date');
+    expect((await readActive(s.store, BASE))!.buildDate).toBe('2026-11-18');
+    expect(s.announced).toEqual([]);
+    expect(await missingFiles(s.store, BASE, B.manifest)).toEqual([]);
   });
 
   it("keeps the active build when the new one's files can't be downloaded, and carries on later from where it stopped", async () => {

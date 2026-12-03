@@ -77,7 +77,7 @@ test('after a single visit, every part of the app works offline', async ({ page,
 
   // Manual search of a card never opened, and adding it to the batch.
   await choose(page, 'demonic tutor', 'Demonic Tutor');
-  await page.getByRole('button', { name: 'Add CMM 509 Etched' }).click();
+  await page.getByRole('button', { name: 'Add etched CMM 509' }).click();
   await expect(page.getByText(/^Added Demonic Tutor/)).toBeVisible();
 
   // Every export.

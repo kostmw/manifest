@@ -68,7 +68,7 @@ test('the scanner works offline after a single visit', async ({ page, context })
   await expect(page.getByText("The card reader couldn't start")).toHaveCount(0);
   await scanPhoto(page, SOL_RING);
   await expect(page.getByRole('status').filter({ hasText: 'Added Sol Ring · CMM 410' })).toBeVisible({ timeout: 30_000 });
-  await expect(nav(page).getByRole('button', { name: 'Batch (2)' })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: 'Batch, 2' })).toBeVisible();
 });
 
 test("removes the OCR copies other versions left, and this version's that the precache replaced", async ({ page }) => {

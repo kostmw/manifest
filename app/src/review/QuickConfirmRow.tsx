@@ -38,7 +38,8 @@ export function QuickConfirmRow({
       className={`flex h-[88px] items-center gap-2 rounded-xl pr-2 pl-1 ${wrong ? 'bg-red-950/70 ring-1 ring-red-500/70' : ticked ? 'bg-emerald-950/60 ring-1 ring-emerald-500/60' : 'bg-zinc-800/60'}`}
       data-testid="review-row"
     >
-      <button type="button" onClick={onOpen} aria-label={`Open ${name}${printing ? `, ${printingCode(printing)}` : ''}`} className="flex h-full min-w-0 flex-1 items-center gap-2 text-left">
+      {/* Named by what it shows, after "Open" (WCAG 2.5.3). */}
+      <button type="button" onClick={onOpen} className="flex h-full min-w-0 flex-1 items-center gap-2 text-left">
         {crop ? (
           <img src={crop} alt="" className="h-[84px] w-[60px] flex-none rounded bg-zinc-800 object-cover" />
         ) : (
@@ -50,11 +51,14 @@ export function QuickConfirmRow({
           <span className="h-[84px] w-[60px] flex-none rounded bg-zinc-800" />
         )}
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className={`line-clamp-2 text-sm leading-tight font-medium ${wrong ? 'text-red-200 line-through' : ''}`}>{name}</span>
-          {own && <span className="truncate text-[11px] text-zinc-400">{own}</span>}
+          <span className={`line-clamp-2 text-sm leading-tight font-medium ${wrong ? 'text-red-200 line-through' : ''}`}>
+            <span className="sr-only">Open </span>
+            {name}
+          </span>{' '}
+          {own && <span className="truncate text-[11px] text-zinc-400">{own} </span>}
           {printing && (
             // Where the printing was in doubt (basics, look-alikes), its set and number are what to check.
-            <span className={`whitespace-nowrap ${placement.printingInDoubt ? 'font-mono text-base font-semibold text-zinc-100' : 'text-xs text-zinc-400'}`}>{printingCode(printing)}</span>
+            <span className={`whitespace-nowrap ${placement.printingInDoubt ? 'font-mono text-base font-semibold text-zinc-100' : 'text-xs text-zinc-400'}`}>{printingCode(printing)} </span>
           )}
           <span className="flex flex-wrap gap-1">
             {placement.outsideLock && lockLabel && <span className="rounded bg-amber-900/70 px-1.5 text-[11px] text-amber-200">not in {lockLabel}</span>}

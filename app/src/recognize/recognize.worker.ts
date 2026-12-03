@@ -16,11 +16,13 @@ import type { RgbaImage } from '../vision/image';
 import type { QualityAdvice, QualityIssue, QualityMetrics } from '../vision/quality';
 import { FINGERPRINT_VERSION } from './fingerprint';
 import type { PrintingCandidate } from './identify';
-import { LiveScanner, type LiveRead, type QuietSpell, type TrailFrame } from './liveScanner';
+import { detectCards } from '../vision/detect';
+import { LIVE_DETECT_SIZE, LiveScanner, type LiveRead, type QuietSpell, type TrailFrame } from './liveScanner';
+import { speedFrame, WATCH_REPEATS, type SpeedSample } from './speedTest';
 import type { LivePhase, ReadTrigger } from './liveSession';
 import { NameIndex } from './nameSearch';
 import type { OcrEngine } from './ocr';
-import { recognizeCards, type Decision, type Recognition } from './pipeline';
+import { detectOptions, recognizeCards, recognizeFrame, type Decision, type Recognition } from './pipeline';
 import { createTesseractEngine } from './tesseract';
 
 declare const __OCR_DIR__: string;
@@ -150,6 +152,8 @@ let collectors: CollectorIndex | null = null;
 /** The batch's set lock; empty for any set. */
 let lockSets: string[] = [];
 const live = new LiveScanner();
+/** The speed test is running: camera frames are dropped meanwhile, so neither slows the other. */
+let speedTesting = false;
 
 function pixels(bitmap: ImageBitmap, maxSide: number): RgbaImage {
   const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
@@ -346,7 +350,7 @@ const api = {
    * (`busy`): reads never overlap.
    */
   async live(bitmap: ImageBitmap): Promise<FrameOutcome> {
-    if (live.busy) {
+    if (live.busy || speedTesting) {
       const frame = { width: bitmap.width, height: bitmap.height };
       bitmap.close();
       return { frame, corners: null, steadyFrames: 0, phase: 'empty', issues: [], advice: [], metrics: null, timings: {}, result: null, busy: true };
@@ -461,6 +465,87 @@ const api = {
     }
     const { results, unread } = read.multi ? await severalResults(read.cards, started, size) : { results: [await toResult(read.cards[0]!, started, size)], unread: [] };
     return { kind: 'cards', results, unread, frame: size, timings: { ...timings, total: performance.now() - started } };
+  },
+
+  /**
+   * The speed test (speedTest.ts): each card's picture from Scryfall, laid in
+   * a frame, watched and read as live mode would. Nothing is counted; live
+   * mode's frames are dropped until it ends. `onCard` hears after each card.
+   */
+  async speedTest(onCard?: (done: number, total: number) => void): Promise<SpeedSample[]> {
+    if (speedTesting) throw new Error('A speed test is already running');
+    const context = { ...ready(), printings: { ...ready().printings, lockSets: [] } };
+    const regions = context.regions;
+    const cards = getGame(game!).speedCards ?? [];
+    speedTesting = true;
+    const samples: SpeedSample[] = [];
+    try {
+      for (const [index, card] of cards.entries()) {
+        const label = `${card.name} (${card.set.toUpperCase()} ${card.number})`;
+        const empty: SpeedSample = {
+          card: label,
+          loaded: false,
+          watchMs: [],
+          readMs: 0,
+          stages: {},
+          read: { name: null, printing: null, decision: 'no-card', confidence: 0 },
+          rightName: false,
+          rightPrinting: false,
+        };
+        let picture: ImageBitmap | null = null;
+        let expectedId: string | null = null;
+        try {
+          const printings = await context.printings.catalog.printings(card.name);
+          const printing = printings.find((entry) => entry.printing.set === card.set && entry.printing.number === card.number)?.printing;
+          if (printing?.image) {
+            expectedId = printing.id;
+            const response = await fetch(printing.image);
+            if (response.ok) picture = await createImageBitmap(await response.blob());
+          }
+        } catch {
+          picture = null;
+        }
+        if (!picture || !expectedId) {
+          samples.push(empty);
+          onCard?.(index + 1, cards.length);
+          continue;
+        }
+        const canvas = speedFrame(picture, index);
+        picture.close();
+        const watchMs: number[] = [];
+        for (let repeat = 0; repeat < WATCH_REPEATS; repeat++) {
+          const started = performance.now();
+          const frame = pixels(await createImageBitmap(canvas), Number.POSITIVE_INFINITY);
+          detectCards(frame, detectOptions(regions, LIVE_DETECT_SIZE));
+          watchMs.push(performance.now() - started);
+        }
+        const started = performance.now();
+        const frame = pixels(await createImageBitmap(canvas), Number.POSITIVE_INFINITY);
+        const recognition = await recognizeFrame(frame, { ...context, keepImages: true });
+        if (recognition.card) await toJpeg(recognition.card).catch(() => null);
+        const readMs = performance.now() - started;
+        const best = recognition.printings[0]?.printing ?? null;
+        samples.push({
+          card: label,
+          loaded: true,
+          watchMs,
+          readMs,
+          stages: recognition.timings,
+          read: {
+            name: recognition.names[0] ?? null,
+            printing: best ? `${best.set.toUpperCase()} ${best.number}` : null,
+            decision: recognition.decision,
+            confidence: recognition.confidence,
+          },
+          rightName: recognition.names[0] === card.name,
+          rightPrinting: best?.id === expectedId,
+        });
+        onCard?.(index + 1, cards.length);
+      }
+    } finally {
+      speedTesting = false;
+    }
+    return samples;
   },
 };
 

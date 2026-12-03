@@ -65,8 +65,8 @@ test('imports a stack of photos: adds the sure cards, queues the unsure ones, li
   const status = panel(page).getByRole('status');
   await expect(status).toContainText('Import finished: 6 photos', { timeout: 120_000 });
   await expect(page.getByTestId('import-tally')).toHaveText('2 cards added · 1 to review · 3 without a card');
-  await expect(nav(page).getByRole('button', { name: 'Batch (2)' })).toBeVisible();
-  await expect(nav(page).getByRole('button', { name: 'Review (1)' })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: 'Batch, 2' })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: 'Review, 1' })).toBeVisible();
 
   const failures = panel(page).getByRole('list', { name: 'Photos to look at' });
   await expect(failures.getByRole('listitem')).toHaveCount(3);
@@ -77,7 +77,7 @@ test('imports a stack of photos: adds the sure cards, queues the unsure ones, li
   // The photo with no card can still go to review, to be named by search.
   await failures.getByRole('button', { name: 'Review IMG_0004.png anyway' }).click();
   await expect(failures.getByRole('listitem')).toHaveCount(2);
-  await expect(nav(page).getByRole('button', { name: 'Review (2)' })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: 'Review, 2' })).toBeVisible();
   await expect(page.getByTestId('import-tally')).toHaveText('2 cards added · 2 to review · 2 without a card');
 
   // Picking the same photos again reads nothing twice.
@@ -85,7 +85,7 @@ test('imports a stack of photos: adds the sure cards, queues the unsure ones, li
   await expect(status).toContainText('Import finished: 3 photos', { timeout: 60_000 });
   await expect(page.getByTestId('import-tally')).toHaveText('0 cards added · 3 skipped');
   await expect(panel(page)).toContainText('3 photos were read into this batch before, so they were skipped.');
-  await expect(nav(page).getByRole('button', { name: 'Batch (2)' })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: 'Batch, 2' })).toBeVisible();
 
   await panel(page).getByRole('button', { name: 'Close' }).click();
   await expect(panel(page)).toHaveCount(0);
@@ -99,7 +99,7 @@ test('carries on while another tab is open, pauses, resumes and cancels', async 
 
   // Leaving the Scan tab doesn't stop it.
   await nav(page).getByRole('button', { name: /^Batch/ }).click();
-  await expect(nav(page).getByRole('button', { name: /^Batch \([2-8]\)$/ })).toBeVisible({ timeout: 60_000 });
+  await expect(nav(page).getByRole('button', { name: /^Batch, [2-8]$/ })).toBeVisible({ timeout: 60_000 });
   await nav(page).getByRole('button', { name: 'Scan', exact: true }).click();
 
   await panel(page).getByRole('button', { name: 'Pause' }).click();
@@ -119,7 +119,7 @@ test('carries on while another tab is open, pauses, resumes and cancels', async 
   const read = Number(/(\d) of 8/.exec((await status.textContent()) ?? '')?.[1]);
   expect(read).toBeLessThan(8);
   // Every card read was kept.
-  await expect(nav(page).getByRole('button', { name: `Batch (${read})` })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: `Batch, ${read}` })).toBeVisible();
   await expect(panel(page)).toContainText('The cards read so far are in the batch');
 });
 
@@ -134,7 +134,7 @@ test('after a reload, says what finished, and picking the same photos again read
   await expect(status).toContainText(/Import stopped before it finished: [2-5] of 6 photos read/);
   const before = Number(/(\d) of 6/.exec((await status.textContent()) ?? '')?.[1]);
   await expect(panel(page)).toContainText('pick the same photos again: the ones already read are skipped');
-  await expect(nav(page).getByRole('button', { name: `Batch (${before})` })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: `Batch, ${before}` })).toBeVisible();
 
   const chooser = page.waitForEvent('filechooser');
   await panel(page).getByRole('button', { name: 'Pick the photos again' }).click();
@@ -142,7 +142,7 @@ test('after a reload, says what finished, and picking the same photos again read
   await expect(status).toContainText('Import finished: 6 photos', { timeout: 90_000 });
   await expect(page.getByTestId('import-tally')).toHaveText(`${6 - before} cards added · ${before} skipped`);
   // Each card once.
-  await expect(nav(page).getByRole('button', { name: 'Batch (6)' })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: 'Batch, 6' })).toBeVisible();
 });
 
 test('reads a thousand photos one at a time without holding up the page', async ({ page }) => {
@@ -213,8 +213,8 @@ test('reads every card in a photo of several, from Scan a photo', async ({ page 
   await page.getByLabel('Scan a photo').setInputFiles(upload);
   const summary = page.getByTestId('photo-several');
   await expect(summary).toContainText('Found 3 cards in the photo: 2 added, 1 waiting in Review.', { timeout: 60_000 });
-  await expect(nav(page).getByRole('button', { name: 'Batch (2)' })).toBeVisible();
-  await expect(nav(page).getByRole('button', { name: 'Review (1)' })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: 'Batch, 2' })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: 'Review, 1' })).toBeVisible();
   const strip = page.getByRole('list', { name: 'Last cards scanned' });
   await expect(strip.getByRole('button', { name: 'Aether Vial, MMA 197, added' })).toBeVisible();
   await expect(strip.getByRole('button', { name: 'Fire Elemental, 4BB 191, added' })).toBeVisible();
@@ -227,7 +227,7 @@ test('imports photos of several cards, each card filed', async ({ page }) => {
   await page.getByLabel('Import photos').setInputFiles(files);
   await expect(panel(page).getByRole('status')).toContainText('Import finished: 2 photos', { timeout: 90_000 });
   await expect(page.getByTestId('import-tally')).toHaveText('3 cards added · 1 to review');
-  await expect(nav(page).getByRole('button', { name: 'Batch (3)' })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: 'Batch, 3' })).toBeVisible();
 });
 
 test('says when two photos show the same page, and takes the second one’s cards out', async ({ page }) => {
@@ -236,11 +236,11 @@ test('says when two photos show the same page, and takes the second one’s card
   const files = [await spreadPhoto(page, 'shot-1.png', THREE), await spreadPhoto(page, 'shot-2.png', again)];
   await page.getByLabel('Import photos').setInputFiles(files);
   await expect(panel(page).getByRole('status')).toContainText('Import finished: 2 photos', { timeout: 90_000 });
-  await expect(nav(page).getByRole('button', { name: 'Batch (4)' })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: 'Batch, 4' })).toBeVisible();
   const listed = panel(page).getByRole('list', { name: 'Photos to look at' }).getByRole('listitem').filter({ hasText: 'shot-2.png' });
   await expect(listed).toContainText('also in shot-1.png: the same page twice?');
   await listed.getByRole('button', { name: 'Take the cards of shot-2.png out' }).click();
-  await expect(nav(page).getByRole('button', { name: 'Batch (2)' })).toBeVisible();
-  await expect(nav(page).getByRole('button', { name: 'Review (1)' })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: 'Batch, 2' })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: 'Review, 1' })).toBeVisible();
   await expect(page.getByTestId('import-tally')).toHaveText('2 cards added · 1 to review · 1 skipped');
 });

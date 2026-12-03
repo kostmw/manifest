@@ -32,6 +32,7 @@ import { ImportPanel } from './ImportPanel';
 import { milestoneCrossed } from './milestones';
 import { copyRecent, pushRecent, removeRecent, undoRecent, useRecentScans, type RecentScan } from './recentScans';
 import { ScanSettings, settingsSummary } from './ScanSettings';
+import { SpeedTestPanel } from './SpeedTestPanel';
 import { TestLogPanel } from './TestLogPanel';
 import { useCamera, type Torch } from './useCamera';
 import { imports, useImport } from './useImport';
@@ -112,7 +113,7 @@ function LiveDebug({
   const metrics = frame.metrics;
   const perMinute = scanRate(recent);
   return (
-    <div data-testid="debug-live" className="font-mono text-xs break-words text-zinc-500">
+    <div data-testid="debug-live" className="font-mono text-xs break-words text-zinc-400">
       <p>
         {frame.frame.width}×{frame.frame.height} · {rate.toFixed(1)} fps · {formatTimings(frame.timings)} ms
         {metrics &&
@@ -1028,7 +1029,7 @@ export function Scanner({
         </p>
       )}
       {!photoReview && debug && lastRead && !streaming && (
-        <p data-testid="debug-result" className="font-mono text-xs break-words text-zinc-500">
+        <p data-testid="debug-result" className="font-mono text-xs break-words text-zinc-400">
           {formatTimings(lastRead)} ms
         </p>
       )}
@@ -1054,7 +1055,7 @@ export function Scanner({
             Later: keep it in Review
           </button>
           {debug && (
-            <p data-testid="debug-result" className="font-mono text-xs break-words text-zinc-500">
+            <p data-testid="debug-result" className="font-mono text-xs break-words text-zinc-400">
               {photoReview.debug}
             </p>
           )}
@@ -1138,6 +1139,7 @@ export function Scanner({
               Sharper camera (1080p; slower, applies when the camera next starts)
             </label>
             <TestLogPanel />
+            <SpeedTestPanel game={batch?.game ?? 'mtg'} />
           </div>
         </details>
       </Sheet>
