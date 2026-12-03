@@ -10,9 +10,15 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('combobox', { name: 'Card name' })).toBeEnabled();
 });
 
+/** A batch row's button, named by what it shows and ", edit". */
+function editButton(page: Page, name: string) {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return page.getByRole('button', { name: new RegExp(`^${escaped} .*, edit$`) });
+}
+
 /** Opens a batch row's finish, language, condition, Change printing and Remove, unless already open. */
 async function editRow(page: Page, name: string) {
-  const toggle = page.getByRole('button', { name: `Edit ${name}` });
+  const toggle = editButton(page, name);
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
 }
 
@@ -90,21 +96,21 @@ test('leaves out digital-only cards', async ({ page }) => {
 
 test('lists only the finishes a printing really has', async ({ page }) => {
   await chooseCard(page, 'demonic tutor', 'Demonic Tutor');
-  await expect(page.getByRole('button', { name: 'Add CMM 509 Etched' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add etched CMM 509' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add CMM 509 Nonfoil' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Add CMM 150 Foil' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Add CMM 150 Etched' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add foil CMM 150' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add etched CMM 150' })).toHaveCount(0);
 });
 
 test('adds cards to a batch, and every export format shows them', async ({ page }) => {
   await add(page, 'sol ring', 'Sol Ring', 'Add CMM 410 Nonfoil');
   await add(page, 'sol ring', 'Sol Ring', 'Add CMM 410 Nonfoil');
-  await add(page, 'sol ring', 'Sol Ring', 'Add CMM 410 Foil');
+  await add(page, 'sol ring', 'Sol Ring', 'Add foil CMM 410');
   await add(page, 'delver', 'Delver of Secrets // Insectile Aberration', 'Add ISD 51 Nonfoil');
   await add(page, 'hogaak', 'Hogaak, Arisen Necropolis', 'Add MH1 202 Nonfoil');
-  await add(page, 'demonic tutor', 'Demonic Tutor', 'Add CMM 509 Etched');
+  await add(page, 'demonic tutor', 'Demonic Tutor', 'Add etched CMM 509');
 
-  await expect(page.getByRole('button', { name: 'Batch (6)' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Batch, 6' })).toBeVisible();
   await openBatch(page);
   await expect(page.getByTestId('batch-total')).toHaveText('6 cards');
 
@@ -152,7 +158,7 @@ test('adds cards to a batch, and every export format shows them', async ({ page 
 
 test('groups by card name when asked', async ({ page }) => {
   await add(page, 'sol ring', 'Sol Ring', 'Add CMM 410 Nonfoil');
-  await add(page, 'sol ring', 'Sol Ring', 'Add CMM 703 Foil');
+  await add(page, 'sol ring', 'Sol Ring', 'Add foil CMM 703');
   await openBatch(page);
 
   const preview = await exportAs(page, /^Detailed list/);
@@ -162,7 +168,7 @@ test('groups by card name when asked', async ({ page }) => {
 });
 
 test('downloads the file with a sensible name and the exact text', async ({ page }) => {
-  await add(page, 'hogaak', 'Hogaak, Arisen Necropolis', 'Add MH1 202 Foil');
+  await add(page, 'hogaak', 'Hogaak, Arisen Necropolis', 'Add foil MH1 202');
   await openBatch(page);
   await openSettings(page);
   await page.getByRole('textbox', { name: 'Batch name' }).fill('Box 3');
@@ -305,7 +311,7 @@ test('starts a fresh batch after the last one is deleted', async ({ page }) => {
 });
 
 test('changes the printing of a card in the batch', async ({ page }) => {
-  await add(page, 'sol ring', 'Sol Ring', 'Add CMM 410 Foil');
+  await add(page, 'sol ring', 'Sol Ring', 'Add foil CMM 410');
   await openBatch(page);
   await editRow(page, 'Sol Ring');
   await page.getByRole('button', { name: 'Change printing of Sol Ring' }).click();
@@ -350,7 +356,7 @@ test('merges one batch into another', async ({ page }) => {
 });
 
 test('backs up every batch to a file and restores it after the data is gone', async ({ page }) => {
-  await add(page, 'sol ring', 'Sol Ring', 'Add CMM 410 Foil');
+  await add(page, 'sol ring', 'Sol Ring', 'Add foil CMM 410');
   await openBatch(page);
   await openSettings(page);
   await page.getByRole('textbox', { name: 'Batch name' }).fill('Box 3');

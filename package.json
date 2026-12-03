@@ -16,7 +16,8 @@
     "e2e": "playwright test",
     "check": "npm run typecheck && npm test && npm run build",
     "index:build": "tsx scripts/build-index.ts",
-    "eval": "tsx tests/eval/run.ts"
+    "eval": "tsx tests/eval/run.ts",
+    "speed": "tsx scripts/speed.ts"
   },
   "dependencies": {
     "@fontsource/space-grotesk": "^5.3.0",
@@ -28,6 +29,7 @@
     "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.65.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.6",

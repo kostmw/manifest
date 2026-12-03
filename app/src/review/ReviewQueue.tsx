@@ -239,7 +239,7 @@ export function ReviewQueue({ batch, startAt, onScan }: { batch: Batch; startAt?
             setView(next ? { kind: 'one', order: rest, currentId: next } : { kind: 'list' });
           }}
         />
-        <p className="hidden text-xs text-zinc-500 sm:block">
+        <p className="hidden text-xs text-zinc-400 sm:block">
           Keys: 1–5 pick · Enter add · X discard · F foil · +/− quantity · S search · ←/→ previous and next
         </p>
         {undoBar}

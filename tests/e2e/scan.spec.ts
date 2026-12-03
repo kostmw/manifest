@@ -47,7 +47,7 @@ test('adds a confidently read card straight to the batch, and undoes it in one t
   await scanPhoto(page, SOL_RING);
 
   await expect(page.getByRole('status').filter({ hasText: 'Added Sol Ring · CMM 410' })).toBeVisible({ timeout: 30_000 });
-  await expect(nav(page).getByRole('button', { name: 'Batch (1)' })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: 'Batch, 1' })).toBeVisible();
   await expect(page.getByTestId('scan-counter')).toHaveText('1');
   const strip = page.getByRole('list', { name: 'Last cards scanned' });
   await expect(strip.getByRole('button', { name: 'Sol Ring, CMM 410, added' })).toBeVisible();
@@ -70,7 +70,7 @@ test('adds one more copy of the card just added with +1, and undoes the copy alo
   await page.getByRole('button', { name: 'One more Sol Ring' }).click();
   await expect(page.getByTestId('scan-counter')).toHaveText('2');
   await expect(strip.getByRole('listitem')).toHaveCount(2);
-  await expect(nav(page).getByRole('button', { name: 'Batch (2)' })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: 'Batch, 2' })).toBeVisible();
   // One +1, for the newest card.
   await expect(page.getByRole('button', { name: 'One more Sol Ring' })).toHaveCount(1);
 
@@ -84,8 +84,8 @@ test('adds the batch’s foil finish to a confidently read card', async ({ page 
   await closeSheet(page);
   await scanPhoto(page, SOL_RING);
   await expect(page.getByRole('status').filter({ hasText: 'Added Sol Ring · CMM 410' })).toBeVisible({ timeout: 30_000 });
-  await nav(page).getByRole('button', { name: 'Batch (1)' }).click();
-  await page.getByRole('button', { name: 'Edit Sol Ring' }).click();
+  await nav(page).getByRole('button', { name: 'Batch, 1' }).click();
+  await page.getByRole('button', { name: /^Sol Ring .*, edit$/ }).click();
   await expect(page.getByRole('combobox', { name: 'Finish of Sol Ring' })).toHaveValue('foil');
 });
 
@@ -93,21 +93,21 @@ test('reads a card that is upside down, collector line included', async ({ page 
   await scanPhoto(page, { title: 'Demonic Tutor', collector: { set: 'CMM', number: '509', rarity: 'M' }, flipped: true, rotation: -0.1 });
   await expect(page.getByRole('status').filter({ hasText: 'Added Demonic Tutor · CMM 509' })).toBeVisible({ timeout: 30_000 });
   // That printing only comes etched.
-  await nav(page).getByRole('button', { name: 'Batch (1)' }).click();
-  await page.getByRole('button', { name: 'Edit Demonic Tutor' }).click();
+  await nav(page).getByRole('button', { name: 'Batch, 1' }).click();
+  await page.getByRole('button', { name: /^Demonic Tutor .*, edit$/ }).click();
   await expect(page.getByRole('combobox', { name: 'Finish of Demonic Tutor' })).toHaveValue('etched');
 });
 
 test('finds a card by its collector line when the title is unreadable, and asks to check it', async ({ page }) => {
   await scanPhoto(page, { title: 'Xqzv Jwkp', collector: { set: 'CMM', number: '703', rarity: 'U' } });
   const result = page.getByRole('region', { name: 'Scan result' });
-  await expect(result.getByRole('list', { name: 'Candidates' }).getByRole('button').first()).toHaveAccessibleName('Pick Sol Ring, CMM 703', {
+  await expect(result.getByRole('list', { name: 'Candidates' }).getByRole('button').first()).toHaveAccessibleName(/^Pick Sol Ring .*CMM 703/, {
     timeout: 30_000,
   });
-  await expect(nav(page).getByRole('button', { name: 'Review (1)' })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: 'Review, 1' })).toBeVisible();
   await result.getByRole('button', { name: /^Add CMM 703/ }).click();
   await expect(result).toHaveCount(0);
-  await expect(nav(page).getByRole('button', { name: 'Batch (1)' })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: 'Batch, 1' })).toBeVisible();
   await expect(nav(page).getByRole('button', { name: 'Review', exact: true })).toBeVisible();
 });
 
@@ -122,7 +122,7 @@ test('shows every printing of a name on request', async ({ page }) => {
   await result.getByRole('button', { name: 'Use M11 149' }).click();
   await expect(result.getByText('Chosen: Lightning Bolt (M11 149)')).toBeVisible();
   await result.getByRole('button', { name: /^Add M11 149/ }).click();
-  await expect(nav(page).getByRole('button', { name: 'Batch (1)' })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: 'Batch, 1' })).toBeVisible();
 });
 
 test('lets the user pick when the reading is unsure', async ({ page }) => {
@@ -130,9 +130,9 @@ test('lets the user pick when the reading is unsure', async ({ page }) => {
   await scanPhoto(page, { title: 'Hogaak, Arsen Necrop' });
   const result = page.getByRole('region', { name: 'Scan result' });
   await expect(result.getByText('Not sure. Is it one of these?')).toBeVisible({ timeout: 30_000 });
-  await result.getByRole('button', { name: 'Pick Hogaak, Arisen Necropolis, MH1 202' }).click();
+  await result.getByRole('button', { name: /^Pick Hogaak, Arisen Necropolis .*MH1 202/ }).click();
   await result.getByRole('button', { name: 'Add MH1 202' }).click();
-  await expect(nav(page).getByRole('button', { name: 'Batch (1)' })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: 'Batch, 1' })).toBeVisible();
 });
 
 test('says so when a photo has no card in it', async ({ page }) => {
@@ -171,7 +171,7 @@ test("says it couldn't read a card, with a hint, and keeps it for review", async
   await expect(page.getByRole('status').filter({ hasText: "Couldn't read that one: it's waiting in Review" })).toBeVisible();
   await result.getByRole('button', { name: 'Later: keep it in Review' }).click();
   await expect(result).toHaveCount(0);
-  await expect(nav(page).getByRole('button', { name: 'Review (1)' })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: 'Review, 1' })).toBeVisible();
 });
 
 test('works through the review queue with the keyboard', async ({ page }) => {
@@ -180,7 +180,7 @@ test('works through the review queue with the keyboard', async ({ page }) => {
   await expect(result).toBeVisible({ timeout: 30_000 });
   await result.getByRole('button', { name: 'Later: keep it in Review' }).click();
 
-  await nav(page).getByRole('button', { name: 'Review (1)' }).click();
+  await nav(page).getByRole('button', { name: 'Review, 1' }).click();
   await page.getByRole('button', { name: 'Check them one by one' }).click();
   await expect(page.getByTestId('review-position')).toHaveText('1 of 1 to review');
   const card = page.getByRole('region', { name: 'Card to review' });
@@ -198,7 +198,7 @@ test('works through the review queue with the keyboard', async ({ page }) => {
   await page.keyboard.press('Enter');
 
   await expect(page.getByText('All done: nothing left to review.')).toBeVisible();
-  await nav(page).getByRole('button', { name: 'Batch (2)' }).click();
+  await nav(page).getByRole('button', { name: 'Batch, 2' }).click();
   await expect(page.getByLabel(/^Quantity of Lightning Bolt/)).toHaveText('2');
 });
 
@@ -209,13 +209,13 @@ test('applies one choice to every similar card waiting for review', async ({ pag
     await expect(result).toBeVisible({ timeout: 30_000 });
     await result.getByRole('button', { name: 'Later: keep it in Review' }).click();
   }
-  await nav(page).getByRole('button', { name: 'Review (3)' }).click();
+  await nav(page).getByRole('button', { name: 'Review, 3' }).click();
   await page.getByRole('button', { name: 'Check them one by one' }).click();
   const card = page.getByRole('region', { name: 'Card to review' });
-  await card.getByRole('button', { name: 'Pick Lightning Bolt, M11 149' }).click();
+  await card.getByRole('button', { name: /^Pick Lightning Bolt .*M11 149/ }).click();
   await card.getByRole('button', { name: 'Use M11 149 for all 3 Lightning Bolt' }).click();
   await expect(page.getByText('All done: nothing left to review.')).toBeVisible();
-  await expect(nav(page).getByRole('button', { name: 'Batch (3)' })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: 'Batch, 3' })).toBeVisible();
 });
 
 test('locks the batch to a set, which settles look-alike printings', async ({ page }) => {
@@ -256,7 +256,7 @@ test('confirms the reviews that look right together, and undoes the group (quick
   await scanPhoto(page, { title: 'Xqzv Jwkp' });
   await result.getByRole('button', { name: 'Later: keep it in Review' }).click({ timeout: 30_000 });
 
-  await nav(page).getByRole('button', { name: 'Review (2)' }).click();
+  await nav(page).getByRole('button', { name: 'Review, 2' }).click();
   const looksRight = page.getByRole('region', { name: 'Looks right' });
   await expect(looksRight.getByTestId('review-row')).toHaveCount(1);
   await expect(looksRight).toContainText('not in M11');
@@ -265,7 +265,7 @@ test('confirms the reviews that look right together, and undoes the group (quick
   await looksRight.getByRole('button', { name: 'Mark Sol Ring wrong' }).click();
   await expect(page.getByRole('button', { name: 'Nothing to add' })).toBeDisabled();
   await nav(page).getByRole('button', { name: 'Batch', exact: true }).click();
-  await nav(page).getByRole('button', { name: 'Review (2)' }).click();
+  await nav(page).getByRole('button', { name: 'Review, 2' }).click();
   await expect(looksRight.getByRole('button', { name: /^Marked wrong: Sol Ring/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Nothing to add' })).toBeDisabled();
   // A guess that needs a look joins the group only when ticked; untick it again.
@@ -281,11 +281,11 @@ test('confirms the reviews that look right together, and undoes the group (quick
 
   const added = page.getByRole('status').filter({ hasText: 'Added 1 card' });
   await expect(added).toBeVisible();
-  await expect(nav(page).getByRole('button', { name: 'Batch (1)' })).toBeVisible();
-  await expect(nav(page).getByRole('button', { name: 'Review (1)' })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: 'Batch, 1' })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: 'Review, 1' })).toBeVisible();
   // The whole group comes back with one Undo.
   await added.getByRole('button', { name: 'Undo' }).click();
-  await expect(nav(page).getByRole('button', { name: 'Review (2)' })).toBeVisible();
+  await expect(nav(page).getByRole('button', { name: 'Review, 2' })).toBeVisible();
   await expect(nav(page).getByRole('button', { name: 'Batch', exact: true })).toBeVisible();
   await expect(looksRight.getByTestId('review-row')).toHaveCount(1);
 });
@@ -343,7 +343,7 @@ test('records a debug log of scans and corrections, and saves it as one file', a
   await page.getByRole('button', { name: 'Undo Sol Ring' }).click();
   await scanPhoto(page, { title: 'Lightning Bolt' });
   const result = page.getByRole('region', { name: 'Scan result' });
-  await result.getByRole('button', { name: 'Pick Lightning Bolt, M11 149' }).click({ timeout: 30_000 });
+  await result.getByRole('button', { name: /^Pick Lightning Bolt .*M11 149/ }).click({ timeout: 30_000 });
   await result.getByRole('button', { name: /^Add M11 149/ }).click();
   await expect(result).toHaveCount(0);
 
@@ -370,4 +370,21 @@ test('records a debug log of scans and corrections, and saves it as one file', a
   page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: 'Clear debug log' }).click();
   await expect(page.getByTestId('testlog-count')).toHaveText(/^0 scans/);
+});
+
+test('runs the speed test on the cards whose pictures it can fetch, without adding any', async ({ page }) => {
+  // Every card picture is a drawn Sol Ring; of the speed test's cards, only Sol Ring (CMM 410) is in the e2e index.
+  const dataUrl = await page.evaluate(drawFakeCard, SOL_RING);
+  const body = Buffer.from(dataUrl.split(',')[1]!, 'base64');
+  await page.unroute('https://cards.scryfall.io/**');
+  await page.route('https://cards.scryfall.io/**', (route) => route.fulfill({ body, contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' } }));
+  await openScannerSettings(page);
+  await page.getByText('Debugging', { exact: true }).click();
+  await page.getByRole('button', { name: 'Run speed test' }).click();
+  const result = page.getByTestId('speed-result');
+  await expect(result).toContainText(/Watching a frame: \d+ ms/, { timeout: 60_000 });
+  await expect(result).toContainText(/Reading a card: \d+ ms/);
+  await expect(result).toContainText(/\d\/1 names/);
+  await closeSheet(page);
+  await expect(nav(page).getByRole('button', { name: 'Batch', exact: true })).toBeVisible();
 });

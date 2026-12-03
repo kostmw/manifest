@@ -88,7 +88,7 @@ export function AddCards({ batch }: { batch: Batch | null }) {
             </button>
           )}
         </div>
-        {updatedAt && <p className="text-xs text-zinc-500">Card data from Scryfall, updated {updatedAt}.</p>}
+        {updatedAt && <p className="text-xs text-zinc-400">Card data from Scryfall, updated {updatedAt}.</p>}
       </div>
 
       {status === 'error' && (

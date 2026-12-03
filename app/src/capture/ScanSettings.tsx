@@ -126,7 +126,7 @@ function SetLockEditor({ batch, onClose }: { batch: Batch; onClose: () => void }
         </ul>
       )}
       {sets.status === 'missing' && (
-        <p className="text-xs text-zinc-500">This card index has no set list yet: type a set code and press Enter.</p>
+        <p className="text-xs text-zinc-400">This card index has no set list yet: type a set code and press Enter.</p>
       )}
       <div className="flex flex-wrap gap-2">
         {shown.length > 0 && (

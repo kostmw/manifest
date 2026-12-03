@@ -36,8 +36,10 @@ export function TabBadge({
   if (count <= 0) return null;
   return (
     <>
+      {/* The tab's own label carries the count ("Batch, 3"), so the number is for the eye only. */}
       <span
         key={bump.n}
+        aria-hidden="true"
         className={`absolute -top-1.5 left-4 min-w-[1.15rem] rounded-full px-1.5 text-center text-[11px] leading-[1.15rem] font-bold tabular-nums ${
           tone === 'review' ? 'bg-amber-400 text-zinc-950' : 'bg-zinc-600 text-zinc-50'
         } ${bump.n > 0 ? 'badge-bump' : ''}`}

@@ -46,7 +46,11 @@ export interface BuildDeps {
   estimate?: () => Promise<{ usage?: number; quota?: number }>;
   /** Awaited between files, so that a background download can make way for the app. */
   pause?: () => Promise<void>;
+  /** Waits before retrying a file (tests pass a fake). */
+  wait?: (ms: number) => Promise<void>;
 }
+
+const defaultWait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** A downloaded file whose content isn't what its manifest says: the server has moved on to another build. */
 export class IndexFileMismatch extends Error {
@@ -70,6 +74,18 @@ export function isUsableManifest(value: unknown): value is IndexManifest {
 
 export function sameBuild(a: IndexManifest, b: IndexManifest): boolean {
   return a.buildDate === b.buildDate;
+}
+
+/**
+ * Whether `latest` was built before `active`: a stale manifest from a CDN
+ * edge, or a rolled-back deploy. Such a build is never switched to, so a
+ * phone can't flip back to older card data. Unreadable dates count as newer,
+ * as before.
+ */
+export function olderBuild(latest: IndexManifest, active: IndexManifest): boolean {
+  const a = Date.parse(active.buildDate);
+  const l = Date.parse(latest.buildDate);
+  return Number.isFinite(a) && Number.isFinite(l) && l < a;
 }
 
 /** Every file of a build, all games. */
@@ -241,6 +257,9 @@ export interface UpdateProgress {
 /** Attempts per file before the download counts as stopped: a dropped request on a phone is common. */
 const ATTEMPTS = 3;
 
+/** Wait before a file's second and third attempts (ms): a dropped connection often needs a moment to come back. */
+export const RETRY_DELAYS_MS = [1_000, 4_000];
+
 /**
  * Downloads a build's missing files, the scanner's first (names, collectors,
  * sets, fingerprints), then the printings. Stops at the first file that can't
@@ -277,7 +296,10 @@ async function downloadAll(deps: BuildDeps, manifest: IndexManifest, cachedUrls:
         } catch (error) {
           if (error instanceof IndexFileMismatch) stopped.outcome ??= { kind: 'mismatch', file: error.file };
           else if (isQuotaError(error)) stopped.outcome ??= { kind: 'storage' };
-          else if (attempt < ATTEMPTS && !stopped.outcome) continue;
+          else if (attempt < ATTEMPTS && !stopped.outcome) {
+            await (deps.wait ?? defaultWait)(RETRY_DELAYS_MS[attempt - 1] ?? 0);
+            continue;
+          }
           else stopped.outcome ??= { kind: 'incomplete', error };
           break;
         }
@@ -318,7 +340,7 @@ export async function updateBuild(deps: BuildDeps): Promise<UpdateOutcome> {
     if (installed) deps.announce?.(latest);
   }
   const cachedUrls = await store.keys();
-  if (sameBuild(active, latest)) {
+  if (sameBuild(active, latest) || olderBuild(latest, active)) {
     await Promise.all(staleEntries(cachedUrls, [active], base).map((url) => store.delete(url)));
     await store.delete(candidateUrl(base));
     const filled = await downloadAll(deps, active, cachedUrls, false);
