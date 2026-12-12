@@ -1961,5 +1961,179 @@
       "low-light"
     ],
     "notes": "Test log 2026-11-16T03:56, build 0.0.0+d0c2899, live: read as The Meep (SLD 1581) at 0.25; review (unsure-name); labelled by review accepted via candidate-1. The picture is the app's crop, padded."
+  },
+  "testlog-2026-11-30-7085f1bb.jpg": {
+    "game": "mtg",
+    "id": "9da19a75-e018-4cde-b2b5-1f7b19e8e41f",
+    "name": "The Girl in the Fireplace",
+    "tags": [
+      "testlog",
+      "cropped",
+      "live",
+      "flashlight",
+      "glare"
+    ],
+    "notes": "Test log 2026-11-30T03:32, build 0.0.0+a865516, live: read as The Girl in the Fireplace (WHO 626) at 0.657; review (unsure-name); labelled by review accepted via bulk-ticked. The picture is the app's crop, padded."
+  },
+  "testlog-2026-11-30-5558bfdc.jpg": {
+    "game": "mtg",
+    "id": "302d6e52-e6ba-4268-99ad-e22345866a51",
+    "name": "The Tenth Doctor",
+    "tags": [
+      "testlog",
+      "cropped",
+      "live",
+      "low-light"
+    ],
+    "notes": "Test log 2026-11-30T03:32, build 0.0.0+a865516, live: read as The Tenth Doctor (WHO 561) at 0.435; review (unsure-printing); labelled by review accepted via bulk-ticked. The picture is the app's crop, padded."
+  },
+  "testlog-2026-11-30-2ef8a2c0.jpg": {
+    "game": "mtg",
+    "id": "b059b1d8-3bfb-40c9-9344-addda43509ab",
+    "name": "TARDIS",
+    "tags": [
+      "testlog",
+      "cropped",
+      "live",
+      "low-light"
+    ],
+    "notes": "Test log 2026-11-30T03:32, build 0.0.0+a865516, live: read as TARDIS (WHO 187) at 0.486; review (unsure-printing); labelled by review accepted via bulk-ticked. The picture is the app's crop, padded."
+  },
+  "testlog-2026-11-30-68cca608.jpg": {
+    "game": "mtg",
+    "id": "5b487e0b-7824-475c-ae58-d7852789e213",
+    "name": "The First Doctor",
+    "tags": [
+      "testlog",
+      "cropped",
+      "live",
+      "low-light"
+    ],
+    "notes": "Test log 2026-11-30T03:32, build 0.0.0+a865516, live: read as The First Doctor (WHO 552) at 0.311; review (unsure-printing); labelled by review accepted via bulk-ticked. The picture is the app's crop, padded."
+  },
+  "testlog-2026-11-30-f5f7dfcf.jpg": {
+    "game": "mtg",
+    "id": "90007d91-554e-4613-8be1-4506fd4773bb",
+    "name": "The Fifth Doctor",
+    "tags": [
+      "testlog",
+      "cropped",
+      "live",
+      "low-light"
+    ],
+    "notes": "Test log 2026-11-30T03:32, build 0.0.0+a865516, live: read as The Fifth Doctor (WHO 556z) at 0.653; review (unsure-printing); labelled by review accepted via bulk. The picture is the app's crop, padded."
+  },
+  "testlog-2026-11-30-5d5ef13f.jpg": {
+    "game": "mtg",
+    "id": "e3a44a44-491a-4184-8db6-5e914f017c3a",
+    "name": "Desolate Lighthouse",
+    "tags": [
+      "testlog",
+      "cropped",
+      "live"
+    ],
+    "notes": "Test log 2026-11-30T03:32, build 0.0.0+a865516, live: read as Desolate Lighthouse (WHO 489) at 0.386; review (unsure-printing); labelled by review accepted via bulk-ticked. The picture is the app's crop, padded."
+  },
+  "testlog-2026-11-30-4f4de5ba.jpg": {
+    "game": "mtg",
+    "id": "811d6e5d-c8a3-41ae-910e-e0f194f42292",
+    "name": "Command Tower",
+    "tags": [
+      "testlog",
+      "cropped",
+      "live",
+      "low-light"
+    ],
+    "notes": "Test log 2026-11-30T03:33, build 0.0.0+a865516, live: read as Command Tower (WHO 263) at 0.49; review (unsure-printing); labelled by review accepted via bulk-ticked. The picture is the app's crop, padded."
+  },
+  "testlog-2026-11-30-11a80a2b.jpg": {
+    "game": "mtg",
+    "id": "686dd8f1-9c21-45b9-8db0-4b0da9505f2a",
+    "name": "Sundown Pass",
+    "tags": [
+      "testlog",
+      "cropped",
+      "live",
+      "low-light"
+    ],
+    "notes": "Test log 2026-11-30T03:34, build 0.0.0+a865516, live: read as Sundown Pass (WHO 520) at 0; review (unsure-name); labelled by review accepted via bulk-ticked. The picture is the app's crop, padded."
+  },
+  "testlog-2026-11-30-5413b7e9.jpg": {
+    "game": "mtg",
+    "id": "c07979d4-8a58-4cfb-bffa-74e8bd97c7ff",
+    "name": "I'm a Doctor, Not a . . .",
+    "tags": [
+      "testlog",
+      "cropped",
+      "file"
+    ],
+    "notes": "Test log 2026-11-30T03:37, build 0.0.0+a865516, file: read as I'm a Doctor, Not a . . . (TRK 203) at 0.9; review (check); labelled by review accepted via bulk. The picture is the app's crop, padded."
+  },
+  "testlog-2026-11-30-b3feaef6.jpg": {
+    "game": "mtg",
+    "id": "ff824392-fb5c-496c-be2f-6dfa6e04e3a2",
+    "name": "Simic Ascendancy",
+    "tags": [
+      "testlog",
+      "cropped",
+      "file"
+    ],
+    "notes": "Test log 2026-11-30T03:37, build 0.0.0+a865516, file: read as Simic Ascendancy (RNA 207) at 0.52; review (unsure-printing); labelled by review accepted via bulk. The picture is the app's crop, padded."
+  },
+  "testlog-2026-11-30-c7eb1777.jpg": {
+    "game": "mtg",
+    "id": "e9759472-1f44-4c2b-9afb-8507f3168840",
+    "name": "Glacial Fortress",
+    "tags": [
+      "testlog",
+      "cropped",
+      "file"
+    ],
+    "notes": "Test log 2026-11-30T03:39, build 0.0.0+a865516, file: read as Glacial Fortress (WHO 876) at 0.952; review (check); labelled by review accepted via bulk. The picture is the app's crop, padded."
+  },
+  "testlog-2026-11-30-38b94bf2.jpg": {
+    "game": "mtg",
+    "id": "72b20b07-2983-4b5e-9351-b8d7a5bcd72a",
+    "name": "An Unearthly Child",
+    "tags": [
+      "testlog",
+      "cropped",
+      "file"
+    ],
+    "notes": "Test log 2026-11-30T03:39, build 0.0.0+a865516, file: read as Random Encounter (FIN 150) at 0; review (unsure-name); labelled by review accepted via search. The picture is the app's crop, padded."
+  },
+  "testlog-2026-11-30-04555600.jpg": {
+    "game": "mtg",
+    "id": "2c4d8ef3-2b26-4376-a00e-ccd58e3ea2eb",
+    "name": "Plains",
+    "tags": [
+      "testlog",
+      "cropped",
+      "file"
+    ],
+    "notes": "Test log 2026-11-30T03:39, build 0.0.0+a865516, file: read as Plains (WHO 196) at 0.398; review (unsure-printing); labelled by review accepted via bulk-ticked. The picture is the app's crop, padded."
+  },
+  "testlog-2026-11-30-1a96cba5.jpg": {
+    "game": "mtg",
+    "id": "15b3f35e-451e-4de6-a4f7-249287566964",
+    "name": "Forest",
+    "tags": [
+      "testlog",
+      "cropped",
+      "file"
+    ],
+    "notes": "Test log 2026-11-30T03:39, build 0.0.0+a865516, file: read as Forest (WHO 205) at 0; review (unsure-name); labelled by review accepted via bulk-ticked. The picture is the app's crop, padded."
+  },
+  "testlog-2026-11-30-bf6bfaf2.jpg": {
+    "game": "mtg",
+    "id": "ed62600f-84ae-421e-970a-fd0682c8f280",
+    "name": "Subspace Anomaly",
+    "tags": [
+      "testlog",
+      "cropped",
+      "file",
+      "low-light"
+    ],
+    "notes": "Test log 2026-11-30T03:39, build 0.0.0+a865516, file: read as Wizards of the _____ (UNF 350) at 0.213; review (unsure-name); labelled by review accepted via search. The picture is the app's crop, padded."
   }
 }

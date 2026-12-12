@@ -118,4 +118,10 @@ export interface GameAdapter {
    * (tokens). Without it, only the sets themselves.
    */
   lockedSets?: (codes: readonly string[]) => string[];
+  /**
+   * The printings the speed test reads (recognize/speedTest.ts), a spread of
+   * the game's frames, by name, set code and collector number. Without it the
+   * speed test has nothing to read.
+   */
+  speedCards?: readonly { name: string; set: string; number: string }[];
 }

@@ -2,7 +2,7 @@ import { OfflineLine } from './OfflineStatus';
 
 export function LegalFooter() {
   return (
-    <footer className="px-4 pb-4 text-xs leading-relaxed text-zinc-500">
+    <footer className="px-4 pb-4 text-xs leading-relaxed text-zinc-400">
       <OfflineLine />
       <p>
         Manifest is unofficial fan content. It is not affiliated with, endorsed by, or sponsored by Wizards of the

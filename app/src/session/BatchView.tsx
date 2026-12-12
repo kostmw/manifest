@@ -58,7 +58,6 @@ function ItemRow({ item, batch, onRemoved }: { item: BatchItem; batch: Batch; on
         <button
           type="button"
           aria-expanded={editing}
-          aria-label={`Edit ${name}`}
           onClick={() => setEditing((open) => !open)}
           className="flex min-w-0 flex-1 flex-col items-start text-left"
         >
@@ -69,6 +68,8 @@ function ItemRow({ item, batch, onRemoved }: { item: BatchItem; batch: Batch; on
               <span className="whitespace-nowrap">{code}</span> · {printing.setName}
               {item.finish !== 'nonfoil' ? ` · ${adapter.finishes.find((choice) => choice.code === item.finish)?.label ?? item.finish}` : ''}
             </span>
+            {/* Named by what it shows (WCAG 2.5.3: "Sol Ring CMM 410 · Commander Masters, edit"). */}
+            <span className="sr-only">, edit</span>
             <span aria-hidden="true" className="ml-auto flex-none text-zinc-300">
               Edit {editing ? '▾' : '▸'}
             </span>

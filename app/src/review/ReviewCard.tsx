@@ -201,7 +201,7 @@ export function ReviewCard({
               className="aspect-[488/680] w-full rounded-lg bg-zinc-800 object-cover"
             />
           ) : (
-            <div className="flex aspect-[488/680] w-full items-center justify-center rounded-lg bg-zinc-800 p-3 text-center text-xs text-zinc-500">
+            <div className="flex aspect-[488/680] w-full items-center justify-center rounded-lg bg-zinc-800 p-3 text-center text-xs text-zinc-400">
               {chosen ? 'No picture of this printing' : 'Pick a card below'}
             </div>
           )}
@@ -219,12 +219,12 @@ export function ReviewCard({
           </p>
         )}
         {review.titleText && (
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-zinc-400">
             Title read as <span className="font-mono">“{review.titleText}”</span>
           </p>
         )}
         {review.collectorText && (
-          <p className="text-xs break-all text-zinc-500">
+          <p className="text-xs break-all text-zinc-400">
             Collector line read as <span className="font-mono">“{review.collectorText}”</span>
           </p>
         )}
@@ -257,7 +257,6 @@ export function ReviewCard({
                       type="button"
                       data-candidate
                       aria-pressed={active}
-                      aria-label={`Pick ${printing.exportName ?? printing.name}, ${printingCode(printing)}`}
                       onClick={() => {
                         setSelected(index);
                         setCustom(null);
@@ -269,18 +268,24 @@ export function ReviewCard({
                       ) : (
                         <span className="h-[73px] w-[52px] flex-none rounded bg-zinc-800" />
                       )}
+                      {/* Named by what it shows, after "Pick" (WCAG 2.5.3); the shortcut key is for the eye. */}
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="flex items-center gap-2">
-                          <span className="truncate text-sm font-medium">{shownName(printing)}</span>
-                          <span className={KEY}>{index + 1}</span>
-                        </span>
-                        {ownNameNote(printing) && <span className="truncate text-xs text-zinc-400">{ownNameNote(printing)}</span>}
-                        <span className="truncate text-xs text-zinc-300">{printing.setName}</span>
-                        <span className="text-xs text-zinc-400">
+                          <span className="truncate text-sm font-medium">
+                            <span className="sr-only">Pick </span>
+                            {shownName(printing)}
+                          </span>{' '}
+                          <span aria-hidden="true" className={KEY}>
+                            {index + 1}
+                          </span>
+                        </span>{' '}
+                        {ownNameNote(printing) && <span className="truncate text-xs text-zinc-300">{ownNameNote(printing)} </span>}
+                        <span className="truncate text-xs text-zinc-300">{printing.setName} </span>
+                        <span className="text-xs text-zinc-300">
                           {printingCode(printing)}
-                          {printing.released ? ` · ${printing.released.slice(0, 4)}` : ''}
+                          {printing.released ? ` · ${printing.released.slice(0, 4)}` : ''}{' '}
                         </span>
-                        {note && <span className="text-xs text-zinc-500">{note}</span>}
+                        {note && <span className="text-xs text-zinc-300">{note}</span>}
                       </span>
                     </button>
                   </li>
@@ -295,7 +300,7 @@ export function ReviewCard({
           )}
           {otherNames.length > 0 && (
             <div className="flex flex-col gap-1">
-              <p className="text-xs text-zinc-500">{unreadable ? 'Closest guesses:' : 'Other names it could be:'}</p>
+              <p className="text-xs text-zinc-400">{unreadable ? 'Closest guesses:' : 'Other names it could be:'}</p>
               <ul aria-label="Other names" className="flex flex-wrap gap-2">
                 {otherNames.map((name) => (
                   <li key={name}>
@@ -326,7 +331,7 @@ export function ReviewCard({
           Foil <span className={KEY}>F</span>
         </label>
         {chosen && finishLabel && foil !== game.isFoil(finish!) && (
-          <span className="text-xs text-zinc-500">This printing only comes as {finishLabel.toLowerCase()}.</span>
+          <span className="text-xs text-zinc-400">This printing only comes as {finishLabel.toLowerCase()}.</span>
         )}
         <div className="ml-auto flex items-center gap-1">
           <button type="button" aria-label="One fewer" onClick={() => setQty((value) => Math.max(1, value - 1))} className={STEPPER}>

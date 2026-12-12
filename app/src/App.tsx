@@ -65,21 +65,22 @@ export function App() {
               key={id}
               type="button"
               aria-current={tab === id ? 'page' : undefined}
-              aria-label={count > 0 ? `${label} (${count})` : label}
+              aria-label={count > 0 ? `${label}, ${count}` : label}
               onClick={() => {
                 setReviewStart(null);
                 setTab(id);
                 setTaps((current) => ({ ...current, [id]: current[id] + 1 }));
               }}
-              className={`flex min-w-0 flex-col items-center justify-center gap-1 text-xs transition-colors ${
+              className={`flex min-w-0 flex-col-reverse items-center justify-center gap-1 text-xs transition-colors ${
                 tab === id ? 'font-semibold text-accent' : 'font-medium text-zinc-400 hover:text-zinc-200'
               }`}
             >
+              {/* The label comes first in the page so the visible words read as the name does ("Batch, 3"); shown under the icon. */}
+              <span className="truncate">{label}</span>{' '}
               <span className="relative">
                 <TabIcon name={icon} strokeWidth={tab === id ? 2.2 : 1.9} play={taps[id]} />
                 <TabBadge count={count} tone={id === 'review' ? 'review' : 'plain'} scope={batches.active?.id ?? null} counted={batches.counted} />
               </span>
-              <span className="truncate">{label}</span>
             </button>
           ))}
         </div>

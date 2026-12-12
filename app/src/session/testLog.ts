@@ -6,6 +6,7 @@
  * on; it stays in this browser's IndexedDB until they share it. Format:
  * tests/eval/TESTLOG.md.
  */
+import type { SpeedSample, SpeedSummary } from '../recognize/speedTest';
 import { db } from './db';
 
 export const TESTLOG_FORMAT = 'manifest-testlog';
@@ -168,7 +169,9 @@ export type TestLogEventType =
    */
   | 'bulk-rejected'
   /** Quick confirm: a group added with "Add N cards" taken back with its Undo; `readIds` are all of them. */
-  | 'bulk-undone';
+  | 'bulk-undone'
+  /** The speed test was run (recognize/speedTest.ts): `speed` has its summary and each card's timings. About no read. */
+  | 'speed-test';
 
 export interface TestLogEvent {
   id: string;
@@ -205,6 +208,8 @@ export interface TestLogEvent {
   moved?: boolean;
   /** For `quiet`, when detection found an outline on fewer than half its frames and pictures are included: the frame, small, as a JPEG. */
   picture?: ArrayBuffer;
+  /** For `speed-test`: the device, the summary as text, and the numbers. */
+  speed?: { device: string; text: string; summary: SpeedSummary; samples: SpeedSample[] };
 }
 
 export type TestLogEntry = TestLogRead | TestLogEvent;

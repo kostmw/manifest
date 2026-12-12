@@ -80,6 +80,14 @@ function onProgress(progress: UpdateProgress): void {
   });
 }
 
+/** A service worker is in control, or registered and about to be. */
+async function serviceWorkerExpected(): Promise<boolean> {
+  const container = navigator.serviceWorker;
+  if (!container) return false;
+  if (container.controller) return true;
+  return Boolean(await container.getRegistration().catch(() => undefined));
+}
+
 /** One check: the OCR files, then the card index; then what the device now has. */
 async function check(): Promise<{ kind: string }> {
   await lookAtDevice();
@@ -88,8 +96,9 @@ async function check(): Promise<{ kind: string }> {
     let ocrCached = true;
     if (navigator.onLine) ocrCached = await cacheOcrFiles(await missingOcrFiles());
     const result = await checkForIndexUpdate({ onProgress, pause: yieldToApp });
-    // The index is all here but the OCR files couldn't be cached yet (no service worker in control): try again soon.
-    if (!ocrCached && (result.kind === 'installed' || result.kind === 'up-to-date' || result.kind === 'switched')) return { kind: 'incomplete' };
+    // The index is all here but the OCR files couldn't be cached yet (no service worker in control): try again soon,
+    // unless no service worker will ever take control (the dev server), which would retry forever.
+    if (!ocrCached && (await serviceWorkerExpected()) && (result.kind === 'installed' || result.kind === 'up-to-date' || result.kind === 'switched')) return { kind: 'incomplete' };
     return result;
   });
   update({ download: null, noRoom: outcome.kind === 'storage' });

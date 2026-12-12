@@ -94,12 +94,12 @@ export function PrintingRow({
             {printing.released ? ` · ${printing.released.slice(0, 4)}` : ''}
             {printing.lang !== 'en' ? ` · ${printing.lang}` : ''}
           </p>
-          {note && <p className="text-xs text-zinc-500">{note}</p>}
+          {note && <p className="text-xs text-zinc-400">{note}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
           {onChoose ? (
-            <button type="button" aria-label={`Use ${code}`} onClick={() => onChoose(printing)} className={BUTTON_PRIMARY}>
-              Use this printing
+            <button type="button" onClick={() => onChoose(printing)} className={BUTTON_PRIMARY}>
+              Use {code}
             </button>
           ) : null}
           {!onChoose && printing.finishes.map((finish) => {
@@ -108,7 +108,8 @@ export function PrintingRow({
               <button
                 key={finish}
                 type="button"
-                aria-label={`Add ${code} ${label}`}
+                // The visible words start the name (WCAG 2.5.3): "Add" + code + finish, or "Add foil" + code.
+                aria-label={finish === 'nonfoil' ? `Add ${code} ${label}` : `Add ${label.toLowerCase()} ${code}`}
                 onClick={() => void add(finish, label)}
                 className={finish === 'nonfoil' ? BUTTON_PRIMARY : BUTTON_SECONDARY}
               >

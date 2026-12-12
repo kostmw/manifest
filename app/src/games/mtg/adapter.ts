@@ -134,6 +134,21 @@ export const mtg: GameAdapter = {
   defaultFinish: mtgDefaultFinish,
   isFoil: (finish) => finish === 'foil' || finish === 'etched',
   lockedSets: mtgLockedSets,
+  // Modern and old frames, a token, a basic land, a double-faced card, a borderless one.
+  speedCards: [
+    { name: 'Sol Ring', set: 'cmm', number: '410' },
+    { name: 'Counterspell', set: 'mh2', number: '267' },
+    { name: 'Llanowar Elves', set: 'dom', number: '168' },
+    { name: 'Opt', set: 'xln', number: '65' },
+    { name: 'Thoughtseize', set: 'ths', number: '107' },
+    { name: 'Birds of Paradise', set: 'm12', number: '165' },
+    { name: 'Swords to Plowshares', set: 'sta', number: '10' },
+    { name: 'Delver of Secrets // Insectile Aberration', set: 'mid', number: '47' },
+    { name: 'Forest', set: 'dmu', number: '275' },
+    { name: 'Treasure', set: 'tsnc', number: '13' },
+    { name: 'Serra Angel', set: '4ed', number: '50' },
+    { name: 'Dominion Saboteur', set: 'trk', number: '345' },
+  ],
   exportFormats: [
     plainListFormat(formatMtgExportLine),
     detailedListFormat(formatMtgExportLine),
