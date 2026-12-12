@@ -6,18 +6,21 @@
  * the card wrong), in "needs a look" an "Add" box, unticked until the user
  * ticks it. Tapping the rest opens the card.
  */
-import { thumbnailUrl } from '../games/indexClient';
+import { thumbnailUrl } from '../games/registry';
+import type { GameId } from '../games/types';
 import { ownNameNote, printingCode, shownName } from './explain';
 import type { PlacedReview } from './quickConfirm';
 import { useCropUrl } from './ReviewCard';
 
 export function QuickConfirmRow({
+  game,
   entry,
   lockLabel,
   control,
   onToggle,
   onOpen,
 }: {
+  game: GameId;
   entry: PlacedReview;
   /** The batch's locked sets, for the "not in …" badge. */
   lockLabel: string;
@@ -46,7 +49,7 @@ export function QuickConfirmRow({
           <span className="h-[84px] w-[60px] flex-none rounded bg-zinc-800" />
         )}
         {printing?.image ? (
-          <img src={thumbnailUrl(printing.image)} alt="" loading="lazy" className="h-[84px] w-[60px] flex-none rounded bg-zinc-800 object-cover" />
+          <img src={thumbnailUrl(game, printing.image)} alt="" loading="lazy" className="h-[84px] w-[60px] flex-none rounded bg-zinc-800 object-cover" />
         ) : (
           <span className="h-[84px] w-[60px] flex-none rounded bg-zinc-800" />
         )}

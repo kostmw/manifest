@@ -1,7 +1,7 @@
 /** Choosing a printing of a known card name and adding it to the batch. Shared by search and the scanner. */
 import { useState } from 'react';
-import { getGame } from '../games/registry';
-import { loadPrintings, thumbnailUrl } from '../games/indexClient';
+import { getGame, thumbnailUrl } from '../games/registry';
+import { loadPrintings } from '../games/indexClient';
 import type { Printing } from '../games/types';
 import { addCard } from '../session/batches';
 import type { Batch } from '../session/types';
@@ -64,7 +64,7 @@ export function PrintingRow({
     const name = printing.exportName ?? printing.name;
     try {
       await addCard(batch, printing, { finish });
-      const suffix = finish === 'nonfoil' ? '' : ` ${finishLabel.toLowerCase()}`;
+      const suffix = game.isFoil(finish) ? ` ${finishLabel.toLowerCase()}` : '';
       onAdded?.({ text: `Added ${name} (${code})${suffix} to ${batch.name}`, failed: false });
     } catch {
       onAdded?.({ text: `Couldn't save ${name}. Your browser's storage may be full.`, failed: true });
@@ -75,7 +75,7 @@ export function PrintingRow({
     <li className={`flex gap-3 rounded-xl p-2 ${highlighted ? 'bg-zinc-700/70 ring-1 ring-emerald-400/60' : 'bg-zinc-800/60'}`}>
       {printing.image ? (
         <img
-          src={thumbnailUrl(printing.image)}
+          src={thumbnailUrl(batch.game, printing.image)}
           alt=""
           loading="lazy"
           width={73}
@@ -109,11 +109,11 @@ export function PrintingRow({
                 key={finish}
                 type="button"
                 // The visible words start the name (WCAG 2.5.3): "Add" + code + finish, or "Add foil" + code.
-                aria-label={finish === 'nonfoil' ? `Add ${code} ${label}` : `Add ${label.toLowerCase()} ${code}`}
+                aria-label={game.isFoil(finish) ? `Add ${label.toLowerCase()} ${code}` : `Add ${code} ${label}`}
                 onClick={() => void add(finish, label)}
-                className={finish === 'nonfoil' ? BUTTON_PRIMARY : BUTTON_SECONDARY}
+                className={game.isFoil(finish) ? BUTTON_SECONDARY : BUTTON_PRIMARY}
               >
-                {finish === 'nonfoil' ? 'Add' : `Add ${label.toLowerCase()}`}
+                {game.isFoil(finish) ? `Add ${label.toLowerCase()}` : 'Add'}
               </button>
             );
           })}

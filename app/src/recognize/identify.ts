@@ -570,7 +570,7 @@ export async function identifyPrinting(input: IdentifyInput): Promise<PrintingId
     const lines = cropCollectorLines(frame, placedMapping(query.mapping, query.placement, size), regions.collector);
     const texts: string[] = [];
     for (const line of lines) {
-      texts.push((await input.ocr.readLine(line.image, { characters: COLLECTOR_CHARACTERS })).text);
+      texts.push((await input.ocr.readLine(line.image, { characters: regions.collector.characters ?? COLLECTOR_CHARACTERS })).text);
       if (input.keepImages) crops.push(line.image);
     }
     let reading = game.parseCollectorLine(texts);
@@ -578,7 +578,7 @@ export async function identifyPrinting(input: IdentifyInput): Promise<PrintingId
     // again with digits only, which stops OCR turning a 5 into an S or a 0 into a D.
     const setLine = texts.findIndex((text) => game.parseCollectorLine([text])?.sets.length);
     if (setLine > 0 && !reading?.numbers.length) {
-      const digits = (await input.ocr.readLine(lines[setLine - 1]!.image, { characters: COLLECTOR_NUMBER_CHARACTERS })).text;
+      const digits = (await input.ocr.readLine(lines[setLine - 1]!.image, { characters: regions.collector.numberCharacters ?? COLLECTOR_NUMBER_CHARACTERS })).text;
       const again = game.parseCollectorLine([...texts, digits]);
       trace.push('collector:digits');
       if (again?.numbers.length) {

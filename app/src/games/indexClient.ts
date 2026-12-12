@@ -199,7 +199,7 @@ export async function loadSets(game: GameId): Promise<SetInfo[] | null> {
  * (indexBuilds.ts updateBuild). Run by the main thread only.
  */
 export async function checkForIndexUpdate(
-  options: { onProgress?: (progress: UpdateProgress) => void; pause?: () => Promise<void> } = {},
+  options: { onProgress?: (progress: UpdateProgress) => void; pause?: () => Promise<void>; games?: readonly GameId[] } = {},
 ): Promise<UpdateOutcome | { kind: 'unavailable' }> {
   const store = await openStore();
   if (!store) return { kind: 'unavailable' };
@@ -207,6 +207,7 @@ export async function checkForIndexUpdate(
     store,
     fetch: network,
     base: BASE,
+    games: options.games,
     onProgress: options.onProgress,
     pause: options.pause,
     estimate: typeof navigator !== 'undefined' && navigator.storage?.estimate ? () => navigator.storage.estimate() : undefined,
@@ -217,15 +218,15 @@ export async function checkForIndexUpdate(
   });
 }
 
-/** The active build and how much of it isn't on the device yet, from the cache alone. Null where there is no Cache Storage. */
-export async function offlineIndexState(): Promise<{ build: IndexManifest | null; missing: number } | null> {
+/**
+ * The active build and how much of it isn't on the device yet for the given
+ * games (all when not given), from the cache alone. Null where there is no
+ * Cache Storage.
+ */
+export async function offlineIndexState(games?: readonly GameId[]): Promise<{ build: IndexManifest | null; missing: number } | null> {
   const store = await openStore();
   if (!store) return null;
   const build = await readActive(store, BASE);
-  return { build, missing: build ? (await missingFiles(store, BASE, build)).length : 0 };
+  return { build, missing: build ? (await missingFiles(store, BASE, build, undefined, games)).length : 0 };
 }
 
-/** Lighter image for lists. The index stores `normal` URLs, and Scryfall's sizes differ only in this path part. */
-export function thumbnailUrl(imageUrl: string): string {
-  return imageUrl.replace('/normal/', '/small/');
-}

@@ -169,7 +169,7 @@ export function ScanSettings({ batch }: { batch: Batch }) {
             void updateBatchSettings(batch.id, { foil: on });
           }}
         />
-        All foil
+        All {game.foilLabel.toLowerCase()}
       </label>
       <select
         aria-label="Language"
@@ -202,10 +202,12 @@ export function ScanSettings({ batch }: { batch: Batch }) {
 
 /** The batch's scan settings in a few words, for the button that opens them: "TRK · Nonfoil · EN · NM". */
 export function settingsSummary(batch: Batch): string {
+  const game = getGame(batch.game);
   const locked = batch.settings.lockSets ?? [];
+  const plain = game.finishes.find((choice) => !game.isFoil(choice.code))?.label ?? 'Plain';
   return [
     locked.length ? locked.map((code) => code.toUpperCase()).join(', ') : 'Any set',
-    batch.settings.foil === true ? 'All foil' : 'Nonfoil',
+    batch.settings.foil === true ? `All ${game.foilLabel.toLowerCase()}` : plain,
     batch.settings.defaultLang.toUpperCase(),
     batch.settings.defaultCondition.toUpperCase(),
   ].join(' · ');

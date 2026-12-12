@@ -85,7 +85,15 @@ export interface CollectorMatch {
 export interface GameAdapter {
   id: GameId;
   displayName: string;
+  /** Where the card data and pictures come from, credited in the app (see LegalFooter). */
+  dataSource: { name: string; url: string };
   finishes: readonly Choice[];
+  /**
+   * What the game calls the finish a batch can ask for on every card ("Foil"
+   * for Magic), for the batch setting, the review's toggle and the totals.
+   * `isFoil` says which finishes are of that kind.
+   */
+  foilLabel: string;
   languages: readonly Choice[];
   conditions: readonly Choice[];
   defaultLang: string;
@@ -112,6 +120,8 @@ export interface GameAdapter {
   defaultFinish: (printing: Pick<Printing, 'finishes'>, foil: boolean) => string;
   /** Whether a finish is one of the foil kinds, for the "everything is foil" setting and the F key. */
   isFoil: (finish: string) => boolean;
+  /** A lighter picture than `Printing.image`, for lists. Without it, lists show `image` itself. */
+  thumbnailUrl?: (imageUrl: string) => string;
   /**
    * Every set a batch locked to these sets (lower-case codes) takes cards
    * from: the sets themselves, and sets whose cards come in the same packs

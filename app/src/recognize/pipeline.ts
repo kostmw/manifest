@@ -138,7 +138,7 @@ async function readTitle(card: RgbaImage, options: RecognizeOptions, rotated: bo
   const renderings = [crop.image, ...crop.alternatives.slice(0, rotated ? 1 : 2)];
   let best: { line: OcrLine; match: TitleMatch; image: GrayImage; rendering: number } | null = null;
   for (const [index, image] of renderings.entries()) {
-    const line = await options.ocr.readLine(image);
+    const line = await options.ocr.readLine(image, { characters: options.regions.title.characters });
     const match = matchTitle(options.names, line.text, 5);
     if (!best || (match.confidence >= SWITCH_FLOOR && match.confidence > best.match.confidence)) best = { line, match, image, rendering: index + 1 };
     if (best.match.confidence >= enough) break;
@@ -152,7 +152,7 @@ async function readTitle(card: RgbaImage, options: RecognizeOptions, rotated: bo
   // the rescue's bar either way: junk read twice is still junk.
   if (crop.widened && best!.match.confidence < sure) {
     const image = crop.widened();
-    const line = await options.ocr.readLine(image);
+    const line = await options.ocr.readLine(image, { characters: options.regions.title.characters });
     const match = matchTitle(options.names, line.text, 5);
     const name = match.candidates[0]?.name;
     const sameName = name !== undefined && name === best!.match.candidates[0]?.name && !shortMatch(match);
@@ -162,7 +162,7 @@ async function readTitle(card: RgbaImage, options: RecognizeOptions, rotated: bo
   // since an unreadable title cleaned down to a few marks can spell a short real name.
   for (const [index, rescue] of (best!.match.confidence < enough ? crop.rescue : []).entries()) {
     const image = rescue();
-    const line = await options.ocr.readLine(image);
+    const line = await options.ocr.readLine(image, { characters: options.regions.title.characters });
     const match = matchTitle(options.names, line.text, 5);
     if (rescueSure(match) && match.confidence > best!.match.confidence) best = { line, match, image, rendering: RESCUE_RENDERING + index };
     if (best!.match.confidence >= enough) break;

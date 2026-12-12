@@ -1,6 +1,7 @@
 /** Under "Debugging": the speed test (recognize/speedTest.ts), for measuring a phone without cards. */
 import { proxy } from 'comlink';
 import { useState } from 'react';
+import { getGame } from '../games/registry';
 import type { GameId } from '../games/types';
 import { summarizeSpeed, speedText, type SpeedSample, type SpeedSummary } from '../recognize/speedTest';
 import { loadedRecognizer } from '../recognize/useRecognizer';
@@ -28,7 +29,7 @@ export function SpeedTestPanel({ game }: { game: GameId }) {
     setRunning({ done: 0, total: 0 });
     try {
       const recognizer = await loadedRecognizer(game);
-      const samples = await recognizer.speedTest(proxy((doneCards: number, total: number) => setRunning({ done: doneCards, total })));
+      const samples = await recognizer.speedTest(game, proxy((doneCards: number, total: number) => setRunning({ done: doneCards, total })));
       const summary = summarizeSpeed(samples);
       if (summary.cards === 0) {
         setError("Couldn't fetch the card pictures. The speed test needs the internet for them.");
@@ -48,8 +49,8 @@ export function SpeedTestPanel({ game }: { game: GameId }) {
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-zinc-800 p-2" data-testid="speed-test">
       <p>
-        Times this phone reading 12 cards (their pictures come from Scryfall), as live mode would. Takes up to a minute;
-        nothing is added to the batch.
+        Times this phone reading {getGame(game).speedCards?.length ?? 0} cards (their pictures come from {getGame(game).dataSource.name}), as
+        live mode would. Takes up to a minute; nothing is added to the batch.
       </p>
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={running !== null} onClick={() => void run()} className={BUTTON_SECONDARY}>

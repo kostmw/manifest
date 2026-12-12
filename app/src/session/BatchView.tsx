@@ -2,8 +2,7 @@ import { useEffect, useState, type ChangeEvent } from 'react';
 import { canShare, downloadText, shareText } from '../export/deliver';
 import { ExportPanel } from '../export/ExportPanel';
 import { settingsSummary } from '../capture/ScanSettings';
-import { thumbnailUrl } from '../games/indexClient';
-import { getGame } from '../games/registry';
+import { getGame, thumbnailUrl } from '../games/registry';
 import { PrintingPicker } from '../search/PrintingPicker';
 import { DoneLabel, useDoneFlash } from '../ui/DoneButton';
 import { Icon } from '../ui/icons';
@@ -51,7 +50,7 @@ function ItemRow({ item, batch, onRemoved }: { item: BatchItem; batch: Batch; on
     <li className="flex flex-col gap-2 rounded-2xl bg-zinc-800/50 py-1.5 pr-1.5 pl-2">
       <div className="flex items-center justify-between gap-2.5">
         {printing.image ? (
-          <img src={thumbnailUrl(printing.image)} alt="" loading="lazy" className="h-[47px] w-[34px] flex-none rounded bg-zinc-800 object-cover" />
+          <img src={thumbnailUrl(game, printing.image)} alt="" loading="lazy" className="h-[47px] w-[34px] flex-none rounded bg-zinc-800 object-cover" />
         ) : (
           <span aria-hidden="true" className="h-[47px] w-[34px] flex-none rounded bg-zinc-800" />
         )}
@@ -66,7 +65,7 @@ function ItemRow({ item, batch, onRemoved }: { item: BatchItem; batch: Batch; on
           <span className="flex w-full min-w-0 items-baseline gap-1 text-xs text-zinc-400">
             <span className="truncate">
               <span className="whitespace-nowrap">{code}</span> · {printing.setName}
-              {item.finish !== 'nonfoil' ? ` · ${adapter.finishes.find((choice) => choice.code === item.finish)?.label ?? item.finish}` : ''}
+              {adapter.isFoil(item.finish) ? ` · ${adapter.finishes.find((choice) => choice.code === item.finish)?.label ?? item.finish}` : ''}
             </span>
             {/* Named by what it shows (WCAG 2.5.3: "Sol Ring CMM 410 · Commander Masters, edit"). */}
             <span className="sr-only">, edit</span>
@@ -179,7 +178,8 @@ function ItemRow({ item, batch, onRemoved }: { item: BatchItem; batch: Batch; on
 
 /** Merge, back up and restore: housekeeping for all batches. */
 function ManageBatches({ state, batch }: { state: BatchesState; batch: Batch }) {
-  const others = state.batches.filter((candidate) => candidate.id !== batch.id);
+  // Only a batch of the same game can be merged in.
+  const others = state.batches.filter((candidate) => candidate.id !== batch.id && candidate.game === batch.game);
   const [mergeFrom, setMergeFrom] = useState('');
   const [message, setMessage] = useState<{ text: string; failed: boolean } | null>(null);
   const source = others.find((candidate) => candidate.id === mergeFrom) ?? others[0];
@@ -438,7 +438,9 @@ export function BatchView({ state, onAddCards }: { state: BatchesState; onAddCar
   if (!active) return storageFailed ? null : <p className="text-sm text-zinc-400">Opening your batches…</p>;
 
   const total = items.reduce((sum, item) => sum + item.qty, 0);
-  const foils = items.reduce((sum, item) => sum + (item.finish === 'nonfoil' ? 0 : item.qty), 0);
+  const adapter = getGame(active.game);
+  const foils = items.reduce((sum, item) => sum + (adapter.isFoil(item.finish) ? item.qty : 0), 0);
+  const foilWord = adapter.foilLabel.toLowerCase();
 
   return (
     <div className="flex flex-col gap-4">
@@ -447,7 +449,7 @@ export function BatchView({ state, onAddCards }: { state: BatchesState; onAddCar
         {[
           { label: total === 1 ? 'card' : 'cards', value: total, accent: false },
           { label: 'unique', value: items.length, accent: false },
-          { label: foils === 1 ? 'foil' : 'foils', value: foils, accent: true },
+          { label: foils === 1 ? foilWord : `${foilWord}s`, value: foils, accent: true },
         ].map(({ label, value, accent }) => (
           <div key={label} className="flex flex-col-reverse rounded-2xl bg-zinc-800/50 px-3 py-2.5">
             <dt className="text-sm text-zinc-400">{label}</dt>

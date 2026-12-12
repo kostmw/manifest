@@ -240,7 +240,7 @@ export function ReviewQueue({ batch, startAt, onScan }: { batch: Batch; startAt?
           }}
         />
         <p className="hidden text-xs text-zinc-400 sm:block">
-          Keys: 1–5 pick · Enter add · X discard · F foil · +/− quantity · S search · ←/→ previous and next
+          Keys: 1–5 pick · Enter add · X discard · F {game.foilLabel.toLowerCase()} · +/− quantity · S search · ←/→ previous and next
         </p>
         {undoBar}
       </div>
@@ -346,6 +346,7 @@ export function ReviewQueue({ batch, startAt, onScan }: { batch: Batch; startAt?
             {looksRight.map((entry) => (
               <QuickConfirmRow
                 key={entry.review.id}
+                game={batch.game}
                 entry={entry}
                 lockLabel={lockLabel}
                 control={{ kind: 'wrong', pressed: marked.has(entry.review.id) }}
@@ -383,6 +384,7 @@ export function ReviewQueue({ batch, startAt, onScan }: { batch: Batch; startAt?
             {needsLook.map((entry) => (
               <QuickConfirmRow
                 key={entry.review.id}
+                game={batch.game}
                 entry={entry}
                 lockLabel={lockLabel}
                 {...(entry.placement.printing ? { control: { kind: 'tick' as const, pressed: ticked.has(entry.review.id) }, onToggle: () => toggleMark('ticked', batch.id, entry.review.id) } : {})}

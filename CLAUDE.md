@@ -173,15 +173,17 @@ Known limits, all noted in the export UI: Deckbox has no etched finish, and its 
 - Card images for building hashes come from Scryfall's image CDN, downloaded by CI **incrementally** (cache by Scryfall ID; only fetch new or changed cards). **Never commit raw images to git.** Implemented in M3: `scripts/fingerprints.ts` fetches `small` images through `scripts/politeFetch.ts` (requests start ≥ 50 ms apart, 6 in flight, 429/5xx pause everything and honour Retry-After). `build-index.yml` keeps `.cache/fingerprints` in the Actions cache; the deploy's fallback build uses that cache without downloading.
 - At runtime, thumbnails may be loaded from Scryfall image URLs for the review UI.
 
-**Pokémon: pokemontcg.io (or TCGdex for non-English)**
-- A free API key raises the limit to 20,000 requests/day. The key lives only in GitHub Actions secrets and is **never shipped to the client**.
+**Pokémon: TCGdex** (chosen by the owner on 2026-12-12, over pokemontcg.io)
+- TCGdex's card database is an open GitHub repository (MIT), needs no API key and covers more than ten languages. The owner wants **Japanese and Korean** cards as well as English. pokemontcg.io is English only and needs a key for 20,000 requests a day.
+- Confirm the rules for TCGdex's image server (`assets.tcgdex.net`) before the index build downloads pictures for fingerprints.
+- The owner imports Pokémon lists into no site, so exports are a plain list, the Pokémon TCG Live deck text, Markdown and a plain CSV. There are no site CSVs to check against real exports.
 
 **Yu-Gi-Oh!: YGOPRODeck**
 - The rate limit is 20 requests/second, and going over it means a **1-hour block**. Images must be downloaded and re-hosted, not hotlinked. Build indexes offline only.
 
 **Game adapter interface:** each game implements `buildIndex()`, `nameDictionary`, `regions` (title box, collector box, art box in canonical coordinates), `parseCollectorLine()`, and `formatExportLine()`. MTG ships first. Don't let MTG-specific assumptions leak into shared code.
 
-The adapter is split in two. `buildIndex()` is in `scripts/games/`, because it needs Node and must stay out of the client bundle. The rest is in `app/src/games/adapter.ts`, and the generic index client serves `nameDictionary` for every game. `regions` joined the client interface in M2 (`CardRegions`: canonical `size`, printed `border` width as a share of card width, a `title` search band with line height and expected centre, and `collector` and `art` boxes). M3 added `parseCollectorLine(lines)` (OCR text of the collector line's rows → `CollectorReading`: numbers, set codes, language, set size, and whether the numbers are only loose guesses), `matchCollector(reading, printing)` (how a reading fits a printing, knowing how promos and The List print another set's code), `printingPrior(printing)` (a small tie-breaker against promos and List reprints), a `collector` search band (`CollectorRegion`: box, line height, max lines), and `outlines` (where a detected outline may really lie on the card: the frame line on a dark mat, a sleeve's edge). M4 added `defaultFinish(printing, foil)` (the finish a scanned card is added with) and `isFoil(finish)`. Recognition reads printings through the game-generic `games/catalog.ts` (`Catalog` over an `IndexSource`: fetch + Cache Storage in the worker, files on disk in the eval).
+The adapter is split in two. `buildIndex()` is in `scripts/games/`, because it needs Node and must stay out of the client bundle. The rest is in `app/src/games/adapter.ts`, and the generic index client serves `nameDictionary` for every game. `regions` joined the client interface in M2 (`CardRegions`: canonical `size`, printed `border` width as a share of card width, a `title` search band with line height and expected centre, and `collector` and `art` boxes). M3 added `parseCollectorLine(lines)` (OCR text of the collector line's rows → `CollectorReading`: numbers, set codes, language, set size, and whether the numbers are only loose guesses), `matchCollector(reading, printing)` (how a reading fits a printing, knowing how promos and The List print another set's code), `printingPrior(printing)` (a small tie-breaker against promos and List reprints), a `collector` search band (`CollectorRegion`: box, line height, max lines), and `outlines` (where a detected outline may really lie on the card: the frame line on a dark mat, a sleeve's edge). M4 added `defaultFinish(printing, foil)` (the finish a scanned card is added with) and `isFoil(finish)`. M7's groundwork added `dataSource` (name and URL, credited in the footer, search and speed test), `foilLabel` (what the game calls the finish "everything is foil" asks for: Magic's "Foil"; the UI's foil wording and totals come from it and `isFoil`, never from the code `nonfoil`), `thumbnailUrl(image)` (a lighter list picture; Scryfall's `small`), and OCR characters per region (`title.characters`, `collector.characters`, `collector.numberCharacters`; Magic keeps the defaults in `recognize/ocr.ts`). Export formats take the game's own notes. Recognition reads printings through the game-generic `games/catalog.ts` (`Catalog` over an `IndexSource`: fetch + Cache Storage in the worker, files on disk in the eval).
 
 **Legal:** footer notice that this is unofficial fan content and not affiliated with Wizards of the Coast, The Pokémon Company, or Konami, plus data-source attributions.
 
@@ -196,6 +198,7 @@ The adapter is split in two. `buildIndex()` is in `scripts/games/`, because it n
 - Sharding keeps each file ≤ 20 MB, and the build fails rather than exceed it. Lazy-load and cache.
 - Printings are sharded by a hash of the card name (`games/shard.ts`), into 256 shards (M6; 64 before), so choosing a name downloads one shard of about 0.18 MB, or about 30 KB gzipped. Changing the hash needs a manifest schema bump.
 - Builds are deterministic. File names stay the same, and the app requests `?v=<sha256>` from the manifest, so unchanged shards stay cached.
+- A build holds every game, but a device keeps only the games it has batches for (M7: `BuildDeps.games`, `session/batches.ts` `gamesInUse`). A first batch of another game starts its download; a game whose last batch is deleted is cleaned out at the next update. "Ready offline" means ready for those games.
 - `build-index.yml` publishes the index as a workflow artifact each night and then starts `deploy.yml`, which downloads it. If there is no artifact, the deploy builds the index itself. A deploy can't go out without card data.
 
 ## Accuracy, testing, and the eval harness (non-negotiable)
@@ -653,6 +656,13 @@ The adapter is split in two. `buildIndex()` is in `scripts/games/`, because it n
   - Copy, Download, Share, Merge and the backup buttons turn green with a tick and say what happened (`ui/DoneButton.tsx`); the status text stays.
   - The set lock is a checklist that stays put: search results stay in place, ticked ones fill violet, and "N sets locked" bounces.
   - All in `index.css`; with Reduce Motion, only colour changes and fades.
+- **M7: Pokémon. Plan approved 2026-12-12** (TCGdex; Japanese and Korean too; Pokémon before Yu-Gi-Oh!). About five PRs: groundwork, index builder, adapter and eval set, exports, tuning from a phone test.
+  - **Groundwork (PR #34, not yet merged).** No visible change for Magic, and no recognition change: the standard eval gave the same result as main on all 320 cards (on a text-only index: this container can't fetch the nightly artifact with fingerprints).
+    - The adapter fields above (`dataSource`, `foilLabel`, `thumbnailUrl`, OCR characters per region), and the export notes per game.
+    - Batches: only batches of the same game merge; backups take every game this version knows (`isGameId`).
+    - Offline: only the games in use are downloaded and kept (see Index artifacts).
+    - One recognition worker for every game (`recognize.worker.ts`): each game's index is loaded once and kept, the OCR engine is shared, live mode reads the Scan tab's game (`load`), and imports and the speed test name their own (`prepare`, `importFile({ game })`, `speedTest(game)`). Switching live mode's game starts its session afresh. Before, a game change terminated the worker, and with it a running import.
+    - Not yet: a game picker for new batches. It needs a second game to show and test, so it comes with the Pokémon adapter, after the owner has seen pictures of it.
 
 ## Working agreements for Claude Code
 
