@@ -1,8 +1,9 @@
 import type { GameAdapter } from './adapter';
 import { mtg } from './mtg/adapter';
+import { pokemon } from './pokemon/adapter';
 import type { GameId } from './types';
 
-const GAMES: Record<GameId, GameAdapter> = { mtg };
+const GAMES: Record<GameId, GameAdapter> = { mtg, pokemon };
 
 /** The game of the first batch, and of anything that has no batch to go by. */
 export const DEFAULT_GAME: GameId = 'mtg';

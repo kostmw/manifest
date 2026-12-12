@@ -26,7 +26,7 @@ beforeAll(async () => {
     const data = await mtgIndexBuilder.buildIndex({ sourceFile: SAMPLE, cacheDir: dir });
     // A made-up fingerprint per printing, so that rows can be checked to line up.
     const byId = new Map(data.printings.map((printing, i) => [printing.id, new Uint8Array(16).fill(i + 1)]));
-    const index = await writeGameIndex('mtg', data, count, dir, { version: FINGERPRINT_VERSION, rowBytes: 16, imageSize: 'small', byId });
+    const index = await writeGameIndex('mtg', data, { shardCount: count, collectorsSince: '2014-07-01' }, dir, { version: FINGERPRINT_VERSION, rowBytes: 16, imageSize: 'small', byId });
     await writeManifest(dir, { mtg: index }, '2026-11-18T00:00:00.000Z');
     dirs[count] = dir;
     names = data.names.names;

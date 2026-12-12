@@ -32,9 +32,6 @@ async function writeIndexBytes(outDir: string, file: string, content: string | U
 
 const writeIndexFile = (outDir: string, file: string, value: unknown) => writeIndexBytes(outDir, file, JSON.stringify(value));
 
-/** Cards from before Magic 2015 print no set code, so a collector line can't name them. */
-const COLLECTOR_LINES_SINCE = '2014-07-01';
-
 /**
  * Output is deterministic: the same data produces identical files and hashes,
  * so the app only downloads the shards that really changed.
@@ -42,10 +39,11 @@ const COLLECTOR_LINES_SINCE = '2014-07-01';
 export async function writeGameIndex(
   game: GameId,
   data: BuiltGameData,
-  shardCount: number,
+  layout: { shardCount: number; collectorsSince: string },
   outDir: string,
   fingerprints?: FingerprintData,
 ): Promise<GameIndex> {
+  const { shardCount, collectorsSince } = layout;
   await mkdir(outDir, { recursive: true });
   for (const existing of await readdir(outDir)) {
     if (
@@ -70,7 +68,7 @@ export async function writeGameIndex(
   const collectors = await writeIndexFile(
     outDir,
     `collectors.${game}.json`,
-    buildCollectorIndex(data.printings, data.names.names, COLLECTOR_LINES_SINCE),
+    buildCollectorIndex(data.printings, data.names.names, collectorsSince),
   );
 
   const sets = await writeIndexFile(outDir, `sets.${game}.json`, buildSetList(data.printings));

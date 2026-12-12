@@ -86,4 +86,10 @@ export class PoliteFetcher {
       this.release();
     }
   }
+
+  /** A JSON document, or null on 404. */
+  async json<T>(url: string): Promise<T | null> {
+    const bytes = await this.bytes(url);
+    return bytes ? (JSON.parse(new TextDecoder().decode(bytes)) as T) : null;
+  }
 }

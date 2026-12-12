@@ -25,14 +25,18 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Fingerprints are cached with the image version they came from, so a nightly build
-      # only downloads new or changed card images. The first build downloads all of them
-      # (about 110k small images, 1.5 hours at a polite 20 per second).
+      # Fingerprints are cached with the image version they came from (one file per game), so a
+      # nightly build only downloads new or changed card images. A game's first build downloads all
+      # of them: Magic's 110k small images take 1.5 hours at a polite 20 a second, Pokémon's
+      # pictures in three languages about as long at 10 a second. The old Magic-only key is still
+      # restored, so its cache carries over.
       - uses: actions/cache@v6
         with:
           path: .cache/fingerprints
-          key: fingerprints-mtg-v1-${{ github.run_id }}
-          restore-keys: fingerprints-mtg-v1-
+          key: fingerprints-v1-${{ github.run_id }}
+          restore-keys: |
+            fingerprints-v1-
+            fingerprints-mtg-v1-
       - run: npm run index:build
       - uses: actions/upload-artifact@v7
         with:
