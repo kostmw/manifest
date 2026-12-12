@@ -17,10 +17,15 @@
  * cached or used. Entries carry the checked hash in a header, so a cache read
  * needs no second check; entries cached before this existed are checked once.
  *
+ * A build holds every game's data, but only the games the user has batches
+ * for are kept on the device (`games`): someone who scans only Magic never
+ * downloads another game's index, and the files of a game whose last batch
+ * was deleted are cleaned out at the next update.
+ *
  * No browser globals beyond fetch's Response and WebCrypto: the cache, the
  * network and the announcement of a switch are passed in, for tests.
  */
-import type { IndexFile, IndexManifest } from './types';
+import type { GameId, IndexFile, IndexManifest } from './types';
 
 /** The parts of Cache Storage this needs, with URLs as strings. */
 export interface IndexStore {
@@ -36,6 +41,8 @@ export interface BuildDeps {
   fetch: (url: string, init?: RequestInit) => Promise<Response>;
   /** Where the index files are served, ending in a slash (e.g. `/manifest/data/`). */
   base: string;
+  /** The games kept on the device (those the user has batches for). Every game in the build when not given. */
+  games?: readonly GameId[];
   /** Told when a new build becomes active, so that every part of the app moves to it. */
   announce?: (manifest: IndexManifest) => void;
   /** How the download is going, after each file. */
@@ -88,11 +95,11 @@ export function olderBuild(latest: IndexManifest, active: IndexManifest): boolea
   return Number.isFinite(a) && Number.isFinite(l) && l < a;
 }
 
-/** Every file of a build, all games. */
-export function buildFiles(manifest: IndexManifest): IndexFile[] {
+/** Every file of a build, for the given games (all of them when not given). */
+export function buildFiles(manifest: IndexManifest, games?: readonly GameId[]): IndexFile[] {
   const files: IndexFile[] = [];
-  for (const game of Object.values(manifest.games)) {
-    if (!game) continue;
+  for (const [id, game] of Object.entries(manifest.games)) {
+    if (!game || (games && !games.includes(id as GameId))) continue;
     files.push(game.names, ...(game.collectors ? [game.collectors] : []), ...(game.sets ? [game.sets] : []), ...(game.hashes ?? []), ...game.shards);
   }
   return files;
@@ -104,9 +111,12 @@ function keyOf(url: string): string {
   return `${parsed.pathname}${parsed.search}`;
 }
 
-/** Cached index files that no build being kept refers to. The manifests themselves are never stale. */
-export function staleEntries(cachedUrls: readonly string[], keep: readonly IndexManifest[], base: string): string[] {
-  const wanted = new Set(keep.flatMap((manifest) => buildFiles(manifest).map((file) => keyOf(fileUrl(base, file)))));
+/**
+ * Cached index files that no build being kept refers to, for the games kept
+ * (all when not given). The manifests themselves are never stale.
+ */
+export function staleEntries(cachedUrls: readonly string[], keep: readonly IndexManifest[], base: string, games?: readonly GameId[]): string[] {
+  const wanted = new Set(keep.flatMap((manifest) => buildFiles(manifest, games).map((file) => keyOf(fileUrl(base, file)))));
   return cachedUrls.filter((url) => {
     const { pathname, search } = new URL(url, 'https://x.invalid');
     if (pathname.endsWith('/manifest.json')) return false;
@@ -187,11 +197,20 @@ export async function downloadFile(
   return bytes;
 }
 
-/** A build's files that aren't cached yet (or were cached unchecked and turn out to be from another build). */
-export async function missingFiles(store: IndexStore, base: string, manifest: IndexManifest, cachedUrls?: readonly string[]): Promise<IndexFile[]> {
+/**
+ * A build's files for the given games (all when not given) that aren't cached
+ * yet, or were cached unchecked and turn out to be from another build.
+ */
+export async function missingFiles(
+  store: IndexStore,
+  base: string,
+  manifest: IndexManifest,
+  cachedUrls?: readonly string[],
+  games?: readonly GameId[],
+): Promise<IndexFile[]> {
   const cached = new Set((cachedUrls ?? (await store.keys())).map(keyOf));
   const missing: IndexFile[] = [];
-  for (const file of buildFiles(manifest)) {
+  for (const file of buildFiles(manifest, games)) {
     if (!cached.has(keyOf(fileUrl(base, file))) || !(await isCachedAndChecked(store, base, file))) missing.push(file);
   }
   return missing;
@@ -266,8 +285,8 @@ export const RETRY_DELAYS_MS = [1_000, 4_000];
  * be had.
  */
 async function downloadAll(deps: BuildDeps, manifest: IndexManifest, cachedUrls: readonly string[], updating: boolean): Promise<UpdateOutcome | { kind: 'done'; downloaded: number }> {
-  const all = buildFiles(manifest);
-  const missing = await missingFiles(deps.store, deps.base, manifest, cachedUrls);
+  const all = buildFiles(manifest, deps.games);
+  const missing = await missingFiles(deps.store, deps.base, manifest, cachedUrls, deps.games);
   const totalBytes = all.reduce((sum, file) => sum + file.bytes, 0);
   let bytes = totalBytes - missing.reduce((sum, file) => sum + file.bytes, 0);
   let done = all.length - missing.length;
@@ -341,7 +360,7 @@ export async function updateBuild(deps: BuildDeps): Promise<UpdateOutcome> {
   }
   const cachedUrls = await store.keys();
   if (sameBuild(active, latest) || olderBuild(latest, active)) {
-    await Promise.all(staleEntries(cachedUrls, [active], base).map((url) => store.delete(url)));
+    await Promise.all(staleEntries(cachedUrls, [active], base, deps.games).map((url) => store.delete(url)));
     await store.delete(candidateUrl(base));
     const filled = await downloadAll(deps, active, cachedUrls, false);
     if (filled.kind !== 'done') return filled;
@@ -350,7 +369,7 @@ export async function updateBuild(deps: BuildDeps): Promise<UpdateOutcome> {
 
   // A newer build. Any earlier candidate is replaced; the files they share stay.
   await writeManifest(store, candidateUrl(base), latest);
-  const stale = staleEntries(cachedUrls, [active, latest], base);
+  const stale = staleEntries(cachedUrls, [active, latest], base, deps.games);
   await Promise.all(stale.map((url) => store.delete(url)));
   const staleSet = new Set(stale);
   const downloaded = await downloadAll(deps, latest, cachedUrls.filter((url) => !staleSet.has(url)), true);

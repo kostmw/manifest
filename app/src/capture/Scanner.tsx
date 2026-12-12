@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent, type CSSProperties } from 'react';
+import { DEFAULT_GAME } from '../games/registry';
 import type { FrameOutcome, ScanResult } from '../recognize/recognize.worker';
 import { useRecognizer } from '../recognize/useRecognizer';
 import { printingCode } from '../review/explain';
@@ -263,7 +264,7 @@ export function Scanner({
   onOpenReview: (reviewId?: string) => void;
 }) {
   const [copies, setCopies] = useState(() => countCopiesEnabled());
-  const recognizer = useRecognizer(batch?.game ?? 'mtg', batch?.settings.lockSets ?? [], copies);
+  const recognizer = useRecognizer(batch?.game ?? DEFAULT_GAME, batch?.settings.lockSets ?? [], copies);
   const { cameraChanged } = recognizer;
   // The camera re-exposes when the flashlight switches: live mode holds the card in view meanwhile.
   const camera = useCamera(
@@ -1139,7 +1140,7 @@ export function Scanner({
               Sharper camera (1080p; slower, applies when the camera next starts)
             </label>
             <TestLogPanel />
-            <SpeedTestPanel game={batch?.game ?? 'mtg'} />
+            <SpeedTestPanel game={batch?.game ?? DEFAULT_GAME} />
           </div>
         </details>
       </Sheet>

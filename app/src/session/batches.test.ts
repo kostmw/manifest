@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Printing } from '../games/types';
+import type { GameId, Printing } from '../games/types';
 import {
   addCard,
   changeQuantity,
@@ -8,6 +8,8 @@ import {
   deleteBatch,
   ensureBatch,
   changeItemPrinting,
+  gamesInUse,
+  gamesOf,
   getItems,
   mergeBatches,
   removeItem,
@@ -122,6 +124,17 @@ describe('batches', () => {
     await addCard(batch, SOL_RING, { finish: 'nonfoil' });
     await mergeBatches(batch.id, batch.id);
     expect(await getItems(batch.id)).toHaveLength(1);
+  });
+
+  it("doesn't merge batches of different games", async () => {
+    const magic = await createBatch('Magic');
+    await addCard(magic, SOL_RING, { finish: 'nonfoil' });
+    // Another game's batch, written as the app would store it.
+    const other = { ...magic, id: 'other-game', name: 'Other', game: 'other' as GameId };
+    await db.batches.add(other);
+    await expect(mergeBatches(magic.id, other.id)).rejects.toThrow('different games');
+    expect(await getItems(magic.id)).toHaveLength(1);
+    expect(await db.batches.get(magic.id)).toBeDefined();
   });
 });
 
@@ -255,5 +268,17 @@ describe('items', () => {
     const items = await getItems(batch.id);
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ finish: 'nonfoil', qty: 5 });
+  });
+});
+
+describe('games in use', () => {
+  it('lists each known game the batches are of, once, and the default game when there are none', async () => {
+    expect(gamesOf([])).toEqual(['mtg']);
+    expect(gamesOf([{ game: 'mtg' }, { game: 'mtg' }])).toEqual(['mtg']);
+    // A batch of a game this version doesn't know (restored from a newer app) keeps nothing on the device.
+    expect(gamesOf([{ game: 'chess' as GameId }])).toEqual(['mtg']);
+    expect(await gamesInUse()).toEqual(['mtg']);
+    await createBatch('A');
+    expect(await gamesInUse()).toEqual(['mtg']);
   });
 });

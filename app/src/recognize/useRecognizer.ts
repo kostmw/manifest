@@ -15,39 +15,77 @@ function withMainThreadTimings(outcome: FrameOutcome, capture: number, started: 
  * OCR download, about 3 MB once, happens only for people who scan) and then
  * kept while the app runs: its live session remembers the card read last, so
  * leaving the Scan tab and coming back doesn't count the card still lying
- * there again (QA H1). Leaving the tab still turns the camera off. A worker
- * that failed to load is dropped, so trying again starts a new one.
+ * there again (QA H1). Leaving the tab still turns the camera off.
+ *
+ * One worker serves every game: it keeps each game's index once loaded, so a
+ * bulk import into one game's batch goes on while the Scan tab reads
+ * another's. A worker that never managed to load is dropped, so trying again
+ * starts a new one.
  */
-let shared: { game: GameId; worker: Worker; remote: Remote<RecognizeWorker>; ready: Promise<void> } | null = null;
+interface SharedWorker {
+  worker: Worker;
+  remote: Remote<RecognizeWorker>;
+  /** Some game has loaded in it. */
+  loaded: boolean;
+  /** Live mode's game, and its load. */
+  selected: { game: GameId; ready: Promise<void> } | null;
+  /** Games loaded for imports and the speed test. */
+  prepared: Map<GameId, Promise<void>>;
+}
 
-function sharedWorker(game: GameId): NonNullable<typeof shared> {
-  if (shared && shared.game !== game) {
-    shared.worker.terminate();
-    shared = null;
-  }
+let shared: SharedWorker | null = null;
+
+function sharedWorker(): SharedWorker {
   if (!shared) {
     const worker = new Worker(new URL('./recognize.worker.ts', import.meta.url), { type: 'module' });
-    const remote = wrap<RecognizeWorker>(worker);
-    const ready = remote.load(game);
-    const entry = { game, worker, remote, ready };
-    ready.catch(() => {
-      if (shared === entry) {
-        worker.terminate();
-        shared = null;
-      }
-    });
-    shared = entry;
+    shared = { worker, remote: wrap<RecognizeWorker>(worker), loaded: false, selected: null, prepared: new Map() };
   }
   return shared;
 }
 
+/** Notes how a load went: `forget` lets the next attempt load again; a worker that never loaded is dropped. */
+function watchLoad(entry: SharedWorker, load: Promise<void>, forget: () => void): void {
+  load.then(
+    () => {
+      entry.loaded = true;
+    },
+    () => {
+      forget();
+      if (!entry.loaded && shared === entry) {
+        entry.worker.terminate();
+        shared = null;
+      }
+    },
+  );
+}
+
+/** The shared worker with `game` as live mode's game, and its load. */
+function selectGame(game: GameId): { remote: Remote<RecognizeWorker>; ready: Promise<void> } {
+  const entry = sharedWorker();
+  if (entry.selected?.game !== game) {
+    const selected = { game, ready: entry.remote.load(game) };
+    entry.selected = selected;
+    watchLoad(entry, selected.ready, () => {
+      if (entry.selected === selected) entry.selected = null;
+    });
+  }
+  return { remote: entry.remote, ready: entry.selected!.ready };
+}
+
 /**
- * The shared recognition worker once it has loaded, for work that outlives
- * the Scan tab (bulk import). Rejects if it fails to load.
+ * The shared recognition worker once `game` has loaded in it, for work that
+ * outlives the Scan tab (bulk import) or reads no live frames (the speed
+ * test). It leaves live mode's game as it is. Rejects if it fails to load.
  */
 export async function loadedRecognizer(game: GameId): Promise<Remote<RecognizeWorker>> {
-  const entry = sharedWorker(game);
-  await entry.ready;
+  const entry = sharedWorker();
+  let ready = entry.prepared.get(game);
+  if (!ready) {
+    ready = entry.remote.prepare(game);
+    entry.prepared.set(game, ready);
+    watchLoad(entry, ready, () => entry.prepared.delete(game));
+  }
+  await ready;
   return entry.remote;
 }
 
@@ -58,7 +96,7 @@ export function useRecognizer(game: GameId, lockSets: readonly string[] = [], co
   const remoteRef = useRef<Remote<RecognizeWorker> | null>(null);
 
   useEffect(() => {
-    const { remote, ready } = sharedWorker(game);
+    const { remote, ready } = selectGame(game);
     let cancelled = false;
     setStatus('loading');
     ready.then(

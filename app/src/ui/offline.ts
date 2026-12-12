@@ -1,12 +1,16 @@
 /**
  * Ready offline: everything scanning and search need is on the device, the
- * whole card index (one build, games/indexBuilds.ts) and the OCR engine. This
+ * card index of every game the user has batches for (one build,
+ * games/indexBuilds.ts) and the OCR engine. This
  * downloads what is missing in the background, keeps it up to date with the
  * nightly index (games/indexUpdates.ts says when), and holds the state the
  * app shows (OfflineStatus.tsx).
  */
+import { liveQuery } from 'dexie';
 import { useSyncExternalStore } from 'react';
 import { checkForIndexUpdate, offlineIndexState, onBuildChange, onStaleBuild } from '../games/indexClient';
+import type { GameId } from '../games/types';
+import { gamesInUse } from '../session/batches';
 import { scheduleIndexUpdates, withUpdateLock } from '../games/indexUpdates';
 import type { UpdateProgress } from '../games/indexBuilds';
 import { cacheOcrFiles, missingOcrFiles } from './ocrReady';
@@ -44,9 +48,12 @@ export function useOfflineStatus(): OfflineStatus {
   );
 }
 
+/** The games whose card data is kept on the device. Every game, should the batches be unreadable. */
+const keptGames = (): Promise<GameId[] | undefined> => gamesInUse().catch(() => undefined);
+
 /** Works out from the caches alone whether the app would work offline now. */
 async function lookAtDevice(): Promise<void> {
-  const index = await offlineIndexState().catch(() => null);
+  const index = await offlineIndexState(await keptGames()).catch(() => null);
   if (!index) {
     update({ unavailable: true, ready: false });
     return;
@@ -95,7 +102,7 @@ async function check(): Promise<{ kind: string }> {
   const outcome = await withUpdateLock(async () => {
     let ocrCached = true;
     if (navigator.onLine) ocrCached = await cacheOcrFiles(await missingOcrFiles());
-    const result = await checkForIndexUpdate({ onProgress, pause: yieldToApp });
+    const result = await checkForIndexUpdate({ onProgress, pause: yieldToApp, games: await keptGames() });
     // The index is all here but the OCR files couldn't be cached yet (no service worker in control): try again soon,
     // unless no service worker will ever take control (the dev server), which would retry forever.
     if (!ocrCached && (await serviceWorkerExpected()) && (result.kind === 'installed' || result.kind === 'up-to-date' || result.kind === 'switched')) return { kind: 'incomplete' };
@@ -106,6 +113,26 @@ async function check(): Promise<{ kind: string }> {
   return outcome;
 }
 
+/**
+ * Calls `onGained` when the user starts a batch of a game they had none of,
+ * whose card data then needs downloading; and looks at the device again
+ * whenever the games in use change.
+ */
+function onGamesChange(onGained: () => void): () => void {
+  let known: GameId[] | null = null;
+  const subscription = liveQuery(() => gamesInUse()).subscribe({
+    next: (games) => {
+      const gained = known !== null && games.some((game) => !known!.includes(game));
+      const changed = known !== null && games.join() !== known.join();
+      known = games;
+      if (changed) void lookAtDevice();
+      if (gained) onGained();
+    },
+    error: () => {},
+  });
+  return () => subscription.unsubscribe();
+}
+
 /** Starts the background downloads and checks. Main thread only. */
 export function startOfflineUpdates(): () => void {
   void lookAtDevice();
@@ -113,7 +140,14 @@ export function startOfflineUpdates(): () => void {
   const stopBuildChanges = onBuildChange((manifest) => update({ buildDate: manifest.buildDate }));
   const stopChecks = scheduleIndexUpdates({
     check,
-    onStale: onStaleBuild,
+    onStale: (listener) => {
+      const stopStale = onStaleBuild(listener);
+      const stopGames = onGamesChange(listener);
+      return () => {
+        stopStale();
+        stopGames();
+      };
+    },
     page: document,
     win: window as unknown as Parameters<typeof scheduleIndexUpdates>[0]['win'],
     now: Date.now,

@@ -4,8 +4,7 @@
  * (1–5 pick, Enter accept, X discard, F foil, +/- quantity, S search).
  */
 import { useEffect, useRef, useState } from 'react';
-import { thumbnailUrl } from '../games/indexClient';
-import { getGame } from '../games/registry';
+import { getGame, thumbnailUrl } from '../games/registry';
 import type { Printing } from '../games/types';
 import { PrintingPicker } from '../search/PrintingPicker';
 import { acceptReview, acceptReviews, discardReview, similarReviews } from '../session/reviews';
@@ -264,7 +263,7 @@ export function ReviewCard({
                       className={`flex w-full gap-3 rounded-xl p-2 text-left ${active ? 'bg-zinc-700 ring-1 ring-emerald-400/70' : 'bg-zinc-800/60 hover:bg-zinc-700/70'}`}
                     >
                       {printing.image ? (
-                        <img src={thumbnailUrl(printing.image)} alt="" loading="lazy" width={52} height={73} className="h-[73px] w-[52px] flex-none rounded bg-zinc-800 object-cover" />
+                        <img src={thumbnailUrl(batch.game, printing.image)} alt="" loading="lazy" width={52} height={73} className="h-[73px] w-[52px] flex-none rounded bg-zinc-800 object-cover" />
                       ) : (
                         <span className="h-[73px] w-[52px] flex-none rounded bg-zinc-800" />
                       )}
@@ -328,7 +327,7 @@ export function ReviewCard({
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex min-h-11 items-center gap-2 text-sm">
           <input type="checkbox" checked={foil} onChange={(event) => setFoil(event.target.checked)} className="size-5 accent-amber-400" />
-          Foil <span className={KEY}>F</span>
+          {game.foilLabel} <span className={KEY}>F</span>
         </label>
         {chosen && finishLabel && foil !== game.isFoil(finish!) && (
           <span className="text-xs text-zinc-400">This printing only comes as {finishLabel.toLowerCase()}.</span>
@@ -361,7 +360,7 @@ export function ReviewCard({
         <div className={stickyActions ? 'mx-auto flex max-w-3xl gap-2' : 'contents'}>
           <button type="button" disabled={!chosen} onClick={accept} className={`${BUTTON_PRIMARY} ${stickyActions ? 'min-h-12 min-w-0 flex-1' : ''}`}>
             <span className="truncate">
-              {chosen ? `Add ${qty > 1 ? `${qty} × ` : ''}${stickyActions ? `${chosen.exportName ?? chosen.name} · ` : ''}${printingCode(chosen)}${finish && finish !== 'nonfoil' ? ` ${finishLabel?.toLowerCase()}` : ''}` : 'Add'}
+              {chosen ? `Add ${qty > 1 ? `${qty} × ` : ''}${stickyActions ? `${chosen.exportName ?? chosen.name} · ` : ''}${printingCode(chosen)}${finish && game.isFoil(finish) ? ` ${finishLabel?.toLowerCase()}` : ''}` : 'Add'}
             </span>
             <span className={`${KEY} ml-2 hidden border-zinc-800 text-zinc-800 sm:inline`}>Enter</span>
           </button>

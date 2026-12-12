@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Printing } from '../games/types';
+import { allGames } from '../games/registry';
 import { addCard, createBatch, getItems } from './batches';
 import { BackupError, createBackup, parseBackup, restoreBackup } from './backup';
 import { db } from './db';
@@ -79,5 +80,12 @@ describe('backup', () => {
         JSON.stringify({ format: 'manifest-backup', version: 1, batches: [{ id: 'b', name: 'B', game: 'mtg', settings: {}, items: [{ qty: 1 }], reviews: [] }] }),
       ),
     ).toThrow('incomplete');
+  });
+
+  it('takes batches of every game this version knows, and no other', () => {
+    const file = (game: string) =>
+      JSON.stringify({ format: 'manifest-backup', version: 1, batches: [{ id: 'b', name: 'B', game, settings: {}, items: [], reviews: [] }] });
+    for (const game of allGames()) expect(parseBackup(file(game.id)).batches).toHaveLength(1);
+    expect(() => parseBackup(file('chess'))).toThrow('game');
   });
 });

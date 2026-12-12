@@ -1,4 +1,4 @@
-import { getGame } from '../games/registry';
+import { allGames, DEFAULT_GAME, getGame, isGameId } from '../games/registry';
 import type { GameId, Printing } from '../games/types';
 import { db } from './db';
 import { deleteBatchImports, moveBatchImports } from './imports';
@@ -8,7 +8,7 @@ export function mergeKeyFor(printingId: string, finish: string, lang: string, co
   return JSON.stringify([printingId, finish, lang, condition]);
 }
 
-export async function createBatch(name: string, game: GameId = 'mtg', location?: string): Promise<Batch> {
+export async function createBatch(name: string, game: GameId = DEFAULT_GAME, location?: string): Promise<Batch> {
   const adapter = getGame(game);
   const batch: Batch = {
     id: crypto.randomUUID(),
@@ -20,6 +20,23 @@ export async function createBatch(name: string, game: GameId = 'mtg', location?:
   };
   await db.batches.add(batch);
   return batch;
+}
+
+/**
+ * The games the user has batches for, in the order the app offers games: the
+ * ones whose card data is kept on the device. The default game when there is
+ * no batch yet.
+ */
+export function gamesOf(batches: readonly Pick<Batch, 'game'>[]): GameId[] {
+  const used = new Set(batches.map((batch) => batch.game).filter(isGameId));
+  const games = allGames()
+    .map((game) => game.id)
+    .filter((id) => used.has(id));
+  return games.length > 0 ? games : [DEFAULT_GAME];
+}
+
+export async function gamesInUse(): Promise<GameId[]> {
+  return gamesOf(await db.batches.toArray());
 }
 
 /** Returns the newest batch, creating the first one if needed. Safe to call twice at once. */
@@ -53,12 +70,15 @@ export async function deleteBatch(id: string): Promise<void> {
 /**
  * Moves every card and waiting review of one batch into another, then deletes
  * the emptied batch. Rows that match (same printing, finish, language and
- * condition) are added together.
+ * condition) are added together. Only batches of the same game merge: a
+ * batch's cards are all of its game.
  */
 export async function mergeBatches(sourceId: string, targetId: string): Promise<void> {
   if (sourceId === targetId) return;
   await db.transaction('rw', [db.batches, db.items, db.reviews, db.imports, db.importFiles], async () => {
-    if (!(await db.batches.get(targetId))) throw new Error('The batch to merge into is gone');
+    const [source, target] = await Promise.all([db.batches.get(sourceId), db.batches.get(targetId)]);
+    if (!target) throw new Error('The batch to merge into is gone');
+    if (source && source.game !== target.game) throw new Error("Batches of different games can't be merged");
     for (const item of await db.items.where('batchId').equals(sourceId).toArray()) {
       const twin = await db.items.where({ batchId: targetId, mergeKey: item.mergeKey }).first();
       if (twin) {

@@ -18,6 +18,13 @@ export interface CollectorRegion {
   lineHeight: number;
   /** At most this many lines are read: the lowest of the strong ones. */
   maxLines: number;
+  /** Characters a collector line may contain. COLLECTOR_CHARACTERS when not given. */
+  characters?: string;
+  /**
+   * Characters for reading a number line again when the first read found no
+   * number. COLLECTOR_NUMBER_CHARACTERS when not given.
+   */
+  numberCharacters?: string;
 }
 
 export interface CollectorLineCrop {

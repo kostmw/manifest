@@ -14,7 +14,7 @@ import {
   updateBuild,
   type IndexStore,
 } from './indexBuilds';
-import type { GameIndex, IndexFile, IndexManifest } from './types';
+import type { GameId, GameIndex, IndexFile, IndexManifest } from './types';
 
 const BASE = 'https://site.test/manifest/data/';
 
@@ -362,5 +362,66 @@ describe('updateBuild', () => {
     await updateBuild({ ...deps, concurrency: 1, onProgress: ({ done, total, bytes, totalBytes, updating, buildDate }) => seen.push(`${buildDate} ${updating} ${done}/${total} ${bytes <= totalBytes}`) });
     // 11 files; 6 unchanged and already cached.
     expect(seen).toEqual(['6/11', '7/11', '8/11', '9/11', '10/11', '11/11'].map((count) => `2026-11-18 true ${count} true`));
+  });
+});
+
+describe('only the games in use', () => {
+  /** A build with Magic and a second game, `other`, each with its own files. */
+  function twoGames(date: string): Build {
+    const magic = build(date, 2);
+    const contents = new Map(magic.contents);
+    const entry = (file: string): IndexFile => {
+      const body = new TextEncoder().encode(`${file} ${date}`);
+      contents.set(file, body);
+      return { file, bytes: body.byteLength, sha256: createHash('sha256').update(body).digest('hex') };
+    };
+    const other: GameIndex = {
+      source: { name: 'test', updatedAt: date },
+      counts: { names: 1, printings: 1 },
+      names: entry('names.other.json'),
+      shards: [entry('printings.other.00.json'), entry('printings.other.01.json')],
+    };
+    return { manifest: { ...magic.manifest, games: { ...magic.manifest.games, ['other' as GameId]: other } }, contents };
+  }
+  const MAGIC: GameId[] = ['mtg'];
+  const BOTH = ['mtg', 'other'] as GameId[];
+
+  it('downloads only the games asked for, and counts only them as missing', async () => {
+    const both = twoGames('2026-12-12');
+    const { deps, store, server } = setup(both);
+    expect(await updateBuild({ ...deps, games: MAGIC })).toMatchObject({ kind: 'installed', downloaded: 7 });
+    expect(server.downloads().every((name) => name.includes('.mtg.'))).toBe(true);
+    expect(await missingFiles(store, BASE, both.manifest, undefined, MAGIC)).toEqual([]);
+    expect((await missingFiles(store, BASE, both.manifest, undefined, BOTH)).map((file) => file.file)).toEqual([
+      'names.other.json',
+      'printings.other.00.json',
+      'printings.other.01.json',
+    ]);
+  });
+
+  it('fetches a game once a batch of it exists, and cleans it out once none does', async () => {
+    const both = twoGames('2026-12-12');
+    const { deps, store, server } = setup(both);
+    await updateBuild({ ...deps, games: MAGIC });
+    server.requests = [];
+    // A batch of the other game: the same build, filled in.
+    expect(await updateBuild({ ...deps, games: BOTH })).toMatchObject({ kind: 'up-to-date', downloaded: 3 });
+    expect(server.downloads()).toEqual(['names.other.json', 'printings.other.00.json', 'printings.other.01.json']);
+    // Its last batch deleted: the next update cleans its files out and downloads nothing.
+    server.requests = [];
+    expect(await updateBuild({ ...deps, games: MAGIC })).toMatchObject({ kind: 'up-to-date', downloaded: 0 });
+    expect(store.files().some((file) => file.includes('.other.'))).toBe(false);
+    expect(store.files().filter((file) => file.includes('.mtg.'))).toHaveLength(7);
+  });
+
+  it('switches to a newer build once the games in use are in, without the others', async () => {
+    const { deps, store, server, announced } = setup(twoGames('2026-12-12'));
+    await updateBuild({ ...deps, games: MAGIC });
+    const next = twoGames('2026-12-13');
+    server.deploy(next);
+    expect(await updateBuild({ ...deps, games: MAGIC })).toMatchObject({ kind: 'switched' });
+    expect(announced).toContain('2026-12-13');
+    expect(await missingFiles(store, BASE, next.manifest, undefined, MAGIC)).toEqual([]);
+    expect(store.files().some((file) => file.includes('.other.'))).toBe(false);
   });
 });

@@ -14,7 +14,8 @@ export function renderLines(rows: readonly ExportRow[], style: LineStyle, format
   return [...merged.values()].map((row) => formatLine(row, style));
 }
 
-export function plainListFormat(formatLine: FormatLine): ExportFormat {
+/** `note` says where the list goes, in the game's own terms. */
+export function plainListFormat(formatLine: FormatLine, note = 'Works almost everywhere, including AI chats. Each card appears once, under its name.'): ExportFormat {
   return {
     id: 'plain',
     label: 'Plain list',
@@ -22,12 +23,12 @@ export function plainListFormat(formatLine: FormatLine): ExportFormat {
     mimeType: 'text/plain',
     supportsGrouping: false,
     supportsExtraColumns: false,
-    note: 'Works almost everywhere, including EDHREC and AI chats. Each card appears once, under its front-face name.',
+    note,
     render: (rows) => renderLines(rows, 'plain', formatLine).join('\n') + '\n',
   };
 }
 
-export function detailedListFormat(formatLine: FormatLine): ExportFormat {
+export function detailedListFormat(formatLine: FormatLine, note = 'With set, number and finish.'): ExportFormat {
   return {
     id: 'detailed',
     label: 'Detailed list',
@@ -35,7 +36,7 @@ export function detailedListFormat(formatLine: FormatLine): ExportFormat {
     mimeType: 'text/plain',
     supportsGrouping: true,
     supportsExtraColumns: false,
-    note: 'Moxfield and Arena style, with set, number and finish.',
+    note,
     render: (rows) => renderLines(rows, 'detailed', formatLine).join('\n') + '\n',
   };
 }
@@ -50,11 +51,13 @@ function escapeHeading(text: string): string {
 
 export interface MarkdownOptions {
   formatLine: FormatLine;
+  /** Says what the extra columns are good for, in the game's own terms. */
+  note?: string;
   finishLabel: (finish: string) => string;
   extraColumns: readonly ExtraColumn[];
 }
 
-export function markdownFormat({ formatLine, finishLabel, extraColumns }: MarkdownOptions): ExportFormat {
+export function markdownFormat({ formatLine, finishLabel, extraColumns, note = 'A table plus a list ready to paste.' }: MarkdownOptions): ExportFormat {
   return {
     id: 'markdown',
     label: 'Markdown',
@@ -62,7 +65,7 @@ export function markdownFormat({ formatLine, finishLabel, extraColumns }: Markdo
     mimeType: 'text/markdown',
     supportsGrouping: true,
     supportsExtraColumns: true,
-    note: 'A table plus a list ready to paste. Add type, colors and mana value to get better deck advice from an AI.',
+    note,
     render(rows: ExportRow[], context: ExportContext): string {
       const columns = extraColumns.filter((column) => context.extraColumnIds.includes(column.id));
       const header = ['Qty', 'Name', 'Set', '#', 'Finish', 'Lang', ...columns.map((column) => column.label)];

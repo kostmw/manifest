@@ -269,6 +269,8 @@ export interface TitleRegion {
   lineHeight: number;
   /** Where the title line's centre usually is, in card pixels. */
   expectedCenterY: number;
+  /** Characters a title may contain (see recognize/ocr.ts). TITLE_CHARACTERS when not given. */
+  characters?: string;
 }
 
 export function cropTitle(card: RgbaImage, region: TitleRegion): TitleCrop {

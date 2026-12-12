@@ -10,6 +10,8 @@ test.describe.configure({ timeout: 120_000 });
 
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Sections' });
 const offlineStatus = (page: Page) => page.getByTestId('offline-status');
+/** "· ready offline", never the "not ready offline yet" the footer says as soon as it knows the build. */
+const READY = /· ready offline/;
 
 async function openScanner(page: Page) {
   await nav(page).getByRole('button', { name: 'Scan', exact: true }).click();
@@ -36,7 +38,7 @@ test.beforeEach(async ({ page }) => {
 test('after a single visit, every part of the app works offline', async ({ page, context }) => {
   // One visit, doing nothing: the card data and the OCR engine download in the background.
   await page.goto('./');
-  await expect(offlineStatus(page)).toContainText('ready offline', { timeout: 60_000 });
+  await expect(offlineStatus(page)).toContainText(READY, { timeout: 60_000 });
 
   await context.setOffline(true);
   const failed: string[] = [];
@@ -48,7 +50,7 @@ test('after a single visit, every part of the app works offline', async ({ page,
 
   // The app shell, and what it says about the card data.
   await expect(nav(page)).toBeVisible();
-  await expect(offlineStatus(page)).toContainText('ready offline');
+  await expect(offlineStatus(page)).toContainText(READY);
 
   // The OCR engine, the names and the collector numbers: the card reader starts.
   await openScanner(page);
@@ -109,15 +111,23 @@ test('shows the first download as it goes', async ({ page, context }) => {
   // The app is usable meanwhile.
   await choose(page, 'sol ring', 'Sol Ring');
   await expect(page.getByRole('button', { name: 'Add CMM 410 Nonfoil' })).toBeVisible();
-  await expect(offlineStatus(page)).toContainText('ready offline', { timeout: 60_000 });
+  await expect(offlineStatus(page)).toContainText(READY, { timeout: 60_000 });
   await expect(page.getByRole('status').filter({ hasText: /^Downloading card data/ })).toHaveCount(0);
 });
 
 test("says what isn't on the device yet when offline before the download finished", async ({ page, context }) => {
   // The printings never arrive.
-  await context.route('**/data/printings.*', (route) => route.abort('internetdisconnected'));
+  let refused = 0;
+  await context.route('**/data/printings.*', (route) => {
+    refused += 1;
+    return route.abort('internetdisconnected');
+  });
   await page.goto('./');
   await openScanner(page);
+  // The footer says so as soon as it knows the build; wait for the download to have tried, and for
+  // the service worker that serves the app offline.
+  await expect.poll(() => refused, { timeout: 30_000 }).toBeGreaterThan(0);
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
   await expect(offlineStatus(page)).toContainText('not ready offline yet', { timeout: 30_000 });
 
   await context.unroute('**/data/printings.*');

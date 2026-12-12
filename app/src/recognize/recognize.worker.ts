@@ -144,14 +144,14 @@ const PHOTO_MAX_SIDE = 3000;
 /** wasm-feature-detect's SIMD probe. */
 const SIMD_PROBE = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]);
 
+/** The game live mode, photos and the speed test read: the Scan tab's batch's. */
 let game: GameId | null = null;
-let names: NameIndex | null = null;
 let ocr: OcrEngine | null = null;
-let catalog: Catalog | null = null;
-let collectors: CollectorIndex | null = null;
 /** The batch's set lock; empty for any set. */
 let lockSets: string[] = [];
-const live = new LiveScanner();
+let live = new LiveScanner();
+/** Live mode's copy-on-top setting, kept for a new LiveScanner. */
+let countCopies = false;
 /** The speed test is running: camera frames are dropped meanwhile, so neither slows the other. */
 let speedTesting = false;
 
@@ -208,10 +208,17 @@ async function wholePicture(image: RgbaImage): Promise<Blob> {
   return small.convertToBlob({ type: 'image/jpeg', quality: 0.75 });
 }
 
-function ready() {
-  if (!game || !names || !ocr || !catalog) throw new Error('The recognizer is not loaded yet');
-  const adapter = getGame(game);
-  return { regions: adapter.regions, names, ocr, printings: { game: adapter, catalog, collectors, lockSets } };
+/** What reading a card of `gameId` (live mode's game when not given) needs, from the parts loaded now. */
+function ready(gameId: GameId | null = game) {
+  const index = gameId ? loaded.get(gameId) : undefined;
+  if (!gameId || !index || !ocr) throw new Error('The recognizer is not loaded yet');
+  const adapter = getGame(gameId);
+  return {
+    regions: adapter.regions,
+    names: index.names,
+    ocr,
+    printings: { game: adapter, catalog: index.catalog, collectors: index.collectors, lockSets },
+  };
 }
 
 async function toResult(recognition: Recognition, started: number, frame: { width: number; height: number }, gaveUp = false): Promise<ScanResult> {
@@ -281,7 +288,13 @@ interface LoadedIndex {
   collectors: CollectorIndex | null;
 }
 
-let indexBuild: IndexManifest | null = null;
+/**
+ * Each game's index, loaded the first time the game is needed and then kept:
+ * a bulk import into one game's batch can run while the Scan tab reads
+ * another's.
+ */
+const loaded = new Map<GameId, LoadedIndex>();
+const loading = new Map<GameId, Promise<void>>();
 
 async function loadIndex(gameId: GameId): Promise<LoadedIndex> {
   // One build for the names, the catalog and the collectors, even if another becomes active meanwhile.
@@ -293,14 +306,49 @@ async function loadIndex(gameId: GameId): Promise<LoadedIndex> {
   return { build, names: new NameIndex(dictionary), catalog: nextCatalog, collectors: nextCollectors };
 }
 
-function useIndex(index: LoadedIndex): void {
-  indexBuild = index.build;
-  names = index.names;
-  catalog = index.catalog;
-  collectors = index.collectors;
-  // Every fingerprint (about 1.8 MB, cached), for cards whose title can't be read. Not awaited:
-  // the first scans don't need it, and a failure only means text-only recognition.
+function useIndex(gameId: GameId, index: LoadedIndex): void {
+  loaded.set(gameId, index);
+  // Every fingerprint (about 1.8 MB for Magic, cached), for cards whose title can't be read. Not
+  // awaited: the first scans don't need it, and a failure only means text-only recognition.
   void index.catalog.fingerprintTable().catch(() => null);
+}
+
+let engine: Promise<OcrEngine> | null = null;
+
+/** The OCR engine, started once and shared by every game (each reads with its own characters). */
+function ocrEngine(): Promise<OcrEngine> {
+  if (!engine) {
+    const base = new URL(`${import.meta.env.BASE_URL}${__OCR_DIR__}/`, self.location.origin).href;
+    const core = WebAssembly.validate(SIMD_PROBE) ? 'tesseract-core-simd-lstm.js' : 'tesseract-core-lstm.js';
+    engine = createTesseractEngine({
+      langPath: base.replace(/\/$/, ''),
+      corePath: `${base}${core}`,
+      workerPath: `${base}worker.min.js`,
+      // The versioned directory names the model, so a model change can't reuse an old cached one.
+      cachePath: __OCR_DIR__,
+    });
+    engine.then(
+      (started) => (ocr = started),
+      () => (engine = null), // Let the next attempt try again.
+    );
+  }
+  return engine;
+}
+
+/** Loads a game's index and the OCR engine, once. */
+function prepare(gameId: GameId): Promise<void> {
+  let pending = loading.get(gameId);
+  if (!pending) {
+    pending = Promise.all([loadIndex(gameId), ocrEngine()]).then(([index, started]) => {
+      ocr = started;
+      useIndex(gameId, index);
+      // A switch while this was loading.
+      followIndexBuild();
+    });
+    pending.catch(() => loading.delete(gameId));
+    loading.set(gameId, pending);
+  }
+  return pending;
 }
 
 /**
@@ -310,38 +358,38 @@ function useIndex(index: LoadedIndex): void {
  */
 let switching: Promise<void> = Promise.resolve();
 function followIndexBuild(): void {
-  const gameId = game;
-  if (!gameId) return;
   switching = switching
     .then(async () => {
-      if (indexBuild && sameBuild(await loadManifest(), indexBuild)) return;
-      useIndex(await loadIndex(gameId));
+      const active = await loadManifest();
+      for (const [gameId, index] of [...loaded]) {
+        if (sameBuild(active, index.build)) continue;
+        // Keep the build in use for a game that fails; the next switch tries again.
+        await loadIndex(gameId).then((next) => useIndex(gameId, next), () => {});
+      }
     })
-    .catch(() => {}); // Keep the build in use; the next switch tries again.
+    .catch(() => {});
 }
 onBuildChange(followIndexBuild);
 
 const api = {
+  /**
+   * Makes `gameId` the game live mode, photos and the speed test read,
+   * loading it first. Live mode starts afresh on another game: the card read
+   * last was the other game's.
+   */
   async load(gameId: GameId): Promise<void> {
-    if (game === gameId && names && ocr) return;
-    const base = new URL(`${import.meta.env.BASE_URL}${__OCR_DIR__}/`, self.location.origin).href;
-    const core = WebAssembly.validate(SIMD_PROBE) ? 'tesseract-core-simd-lstm.js' : 'tesseract-core-lstm.js';
-    const [index, engine] = await Promise.all([
-      loadIndex(gameId),
-      createTesseractEngine({
-        langPath: base.replace(/\/$/, ''),
-        corePath: `${base}${core}`,
-        workerPath: `${base}worker.min.js`,
-        // The versioned directory names the model, so a model change can't reuse an old cached one.
-        cachePath: __OCR_DIR__,
-      }),
-    ]);
-    await ocr?.dispose();
-    ocr = engine;
+    await prepare(gameId);
+    if (game === gameId) return;
+    if (game !== null) {
+      live = new LiveScanner();
+      live.setCountCopies(countCopies);
+    }
     game = gameId;
-    useIndex(index);
-    // A switch while this was loading.
-    followIndexBuild();
+  },
+
+  /** Loads a game for a bulk import or the speed test, without changing live mode's game. */
+  prepare(gameId: GameId): Promise<void> {
+    return prepare(gameId);
   },
 
   /**
@@ -384,6 +432,7 @@ const api = {
   /** The batch's set lock, for every read from now on. Empty for any set. */
   /** Count an identical copy put on top (a Scan setting, off by default). */
   setCountCopies(on: boolean): void {
+    countCopies = on;
     live.setCountCopies(on);
   },
 
@@ -435,12 +484,14 @@ const api = {
   /**
    * One file from a bulk import. The file is opened here, not on the main
    * thread, scaled down like a photo and let go straight away, so a long
-   * import never holds more than one picture. The batch's set lock comes with
-   * each file: the import outlives the Scan tab that sends the live lock.
+   * import never holds more than one picture. The batch's game and set lock
+   * come with each file: the import outlives the Scan tab that sends the live
+   * lock, and the Scan tab may move on to another game's batch meanwhile.
    */
-  async importFile(file: Blob, options: { lockSets: string[] }): Promise<FileRead> {
+  async importFile(file: Blob, options: { game: GameId; lockSets: string[] }): Promise<FileRead> {
+    await prepare(options.game);
     const started = performance.now();
-    const context = ready();
+    const context = ready(options.game);
     let bitmap: ImageBitmap;
     try {
       bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
@@ -468,15 +519,18 @@ const api = {
   },
 
   /**
-   * The speed test (speedTest.ts): each card's picture from Scryfall, laid in
-   * a frame, watched and read as live mode would. Nothing is counted; live
-   * mode's frames are dropped until it ends. `onCard` hears after each card.
+   * The speed test (speedTest.ts): each of the game's speed cards, its
+   * picture from the game's data source, laid in a frame, watched and read as
+   * live mode would. Nothing is counted; live mode's frames are dropped until
+   * it ends. `onCard` hears after each card.
    */
-  async speedTest(onCard?: (done: number, total: number) => void): Promise<SpeedSample[]> {
+  async speedTest(gameId: GameId, onCard?: (done: number, total: number) => void): Promise<SpeedSample[]> {
     if (speedTesting) throw new Error('A speed test is already running');
-    const context = { ...ready(), printings: { ...ready().printings, lockSets: [] } };
+    await prepare(gameId);
+    const base = ready(gameId);
+    const context = { ...base, printings: { ...base.printings, lockSets: [] } };
     const regions = context.regions;
-    const cards = getGame(game!).speedCards ?? [];
+    const cards = getGame(gameId).speedCards ?? [];
     speedTesting = true;
     const samples: SpeedSample[] = [];
     try {

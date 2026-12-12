@@ -1,12 +1,13 @@
 import { useEffect, useId, useState, type KeyboardEvent } from 'react';
 import { loadManifest } from '../games/indexClient';
+import { DEFAULT_GAME, getGame } from '../games/registry';
 import type { Batch } from '../session/types';
 import { BUTTON_SECONDARY, FIELD, LABEL } from '../ui/styles';
 import { PrintingList, usePrintings, type Message } from './printings';
 import { useNameSearch } from './useNameSearch';
 
 export function AddCards({ batch }: { batch: Batch | null }) {
-  const gameId = batch?.game ?? 'mtg';
+  const gameId = batch?.game ?? DEFAULT_GAME;
   const { status, results, search, retry } = useNameSearch(gameId);
   const printings = usePrintings(gameId);
   const [query, setQuery] = useState('');
@@ -88,7 +89,7 @@ export function AddCards({ batch }: { batch: Batch | null }) {
             </button>
           )}
         </div>
-        {updatedAt && <p className="text-xs text-zinc-400">Card data from Scryfall, updated {updatedAt}.</p>}
+        {updatedAt && <p className="text-xs text-zinc-400">Card data from {getGame(gameId).dataSource.name}, updated {updatedAt}.</p>}
       </div>
 
       {status === 'error' && (

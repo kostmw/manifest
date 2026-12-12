@@ -101,7 +101,9 @@ export function mtgLockedSets(codes: readonly string[]): string[] {
 export const mtg: GameAdapter = {
   id: 'mtg',
   displayName: 'Magic: The Gathering',
+  dataSource: { name: 'Scryfall', url: 'https://scryfall.com' },
   finishes: FINISHES,
+  foilLabel: 'Foil',
   languages: [
     { code: 'en', label: 'English' },
     { code: 'es', label: 'Spanish' },
@@ -133,6 +135,8 @@ export const mtg: GameAdapter = {
   printingPrior: mtgPrintingPrior,
   defaultFinish: mtgDefaultFinish,
   isFoil: (finish) => finish === 'foil' || finish === 'etched',
+  // The index stores `normal` URLs, and Scryfall's sizes differ only in this path part.
+  thumbnailUrl: (imageUrl) => imageUrl.replace('/normal/', '/small/'),
   lockedSets: mtgLockedSets,
   // Modern and old frames, a token, a basic land, a double-faced card, a borderless one.
   speedCards: [
@@ -150,10 +154,11 @@ export const mtg: GameAdapter = {
     { name: 'Dominion Saboteur', set: 'trk', number: '345' },
   ],
   exportFormats: [
-    plainListFormat(formatMtgExportLine),
-    detailedListFormat(formatMtgExportLine),
+    plainListFormat(formatMtgExportLine, 'Works almost everywhere, including EDHREC and AI chats. Each card appears once, under its front-face name.'),
+    detailedListFormat(formatMtgExportLine, 'Moxfield and Arena style, with set, number and finish.'),
     markdownFormat({
       formatLine: formatMtgExportLine,
+      note: 'A table plus a list ready to paste. Add type, colors and mana value to get better deck advice from an AI.',
       finishLabel: (finish) => FINISHES.find((choice) => choice.code === finish)?.label ?? finish,
       extraColumns: EXTRA_COLUMNS,
     }),

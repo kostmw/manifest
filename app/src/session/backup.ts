@@ -2,7 +2,8 @@
  * Full backup and restore of every batch, its cards and its waiting reviews,
  * as one JSON file, so nothing is lost when the browser's storage is cleared.
  */
-import type { GameId, Printing } from '../games/types';
+import { isGameId } from '../games/registry';
+import type { Printing } from '../games/types';
 import { mergeKeyFor } from './batches';
 import { db } from './db';
 import type { Batch, BatchItem, ReviewItem } from './types';
@@ -86,7 +87,7 @@ function isPrinting(value: unknown): value is Printing {
 }
 
 /** Checks the shape of a backup well enough that restoring it can't store junk. */
-export function parseBackup(text: string, games: readonly GameId[] = ['mtg']): BackupFile {
+export function parseBackup(text: string): BackupFile {
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -103,7 +104,7 @@ export function parseBackup(text: string, games: readonly GameId[] = ['mtg']): B
       !isObject(batch) ||
       !isString(batch.id) ||
       !isString(batch.name) ||
-      !games.includes(batch.game as GameId) ||
+      !isGameId(batch.game) ||
       !isObject(batch.settings) ||
       !Array.isArray(batch.items) ||
       !Array.isArray(batch.reviews)
