@@ -104,16 +104,19 @@ export function PrintingRow({
           ) : null}
           {!onChoose && printing.finishes.map((finish) => {
             const label = game.finishes.find((choice) => choice.code === finish)?.label ?? finish;
+            // One plain "Add": the printing's first plain finish. Any other finish names itself
+            // (a Pokémon card that comes both plain and holo: "Add", "Add holo").
+            const named = game.isFoil(finish) || printing.finishes.find((other) => !game.isFoil(other)) !== finish;
             return (
               <button
                 key={finish}
                 type="button"
                 // The visible words start the name (WCAG 2.5.3): "Add" + code + finish, or "Add foil" + code.
-                aria-label={game.isFoil(finish) ? `Add ${label.toLowerCase()} ${code}` : `Add ${code} ${label}`}
+                aria-label={named ? `Add ${label.toLowerCase()} ${code}` : `Add ${code} ${label}`}
                 onClick={() => void add(finish, label)}
-                className={game.isFoil(finish) ? BUTTON_SECONDARY : BUTTON_PRIMARY}
+                className={named ? BUTTON_SECONDARY : BUTTON_PRIMARY}
               >
-                {game.isFoil(finish) ? `Add ${label.toLowerCase()}` : 'Add'}
+                {named ? `Add ${label.toLowerCase()}` : 'Add'}
               </button>
             );
           })}

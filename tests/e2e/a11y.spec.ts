@@ -26,6 +26,7 @@ async function violations(page: Page) {
 
 test.beforeEach(async ({ page }) => {
   await page.route('https://cards.scryfall.io/**', (route) => route.abort());
+  await page.route('https://assets.tcgdex.net/**', (route) => route.abort());
   await page.goto('./');
 });
 
@@ -45,6 +46,9 @@ test('the Search tab, then the Batch tab and its sheets with a card in it', asyn
   expect(await violations(page)).toEqual([]);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Batch options' }).click();
+  expect(await violations(page)).toEqual([]);
+  await page.getByRole('button', { name: 'New batch' }).click();
+  await expect(page.getByRole('dialog', { name: 'New batch' })).toBeVisible();
   expect(await violations(page)).toEqual([]);
 });
 

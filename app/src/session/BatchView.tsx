@@ -12,7 +12,6 @@ import { backupFileName, BackupError, createBackup, parseBackup, restoreBackup }
 import {
   changeItemPrinting,
   changeQuantity,
-  createBatch,
   deleteBatch,
   mergeBatches,
   removeItem,
@@ -24,6 +23,7 @@ import {
 import { logEvent, logPrinting } from './testLog';
 import type { Batch, BatchItem } from './types';
 import type { BatchesState } from './useBatches';
+import { GameMark, NewBatchSheet } from './NewBatch';
 
 // 16 px on phones: iOS zooms in on fields with smaller text.
 const SMALL_FIELD = 'min-h-11 rounded-md border border-zinc-700 bg-zinc-950 px-2 text-base text-zinc-100 sm:text-sm';
@@ -296,6 +296,7 @@ function BatchHeader({ state, batch }: { state: BatchesState; batch: Batch }) {
   const [name, setName] = useState(batch.name);
   const [location, setLocation] = useState(batch.location ?? '');
   const [options, setOptions] = useState(false);
+  const [newBatch, setNewBatch] = useState(false);
 
   useEffect(() => {
     setName(batch.name);
@@ -311,11 +312,6 @@ function BatchHeader({ state, batch }: { state: BatchesState; batch: Batch }) {
   const saveLocation = () => {
     const trimmed = location.trim();
     if (trimmed !== (batch.location ?? '')) void updateBatch(batch.id, { location: trimmed });
-  };
-
-  const addBatch = async () => {
-    const created = await createBatch(`Batch ${state.batches.length + 1}`, batch.game);
-    state.selectBatch(created.id);
   };
 
   const removeBatch = () => {
@@ -357,12 +353,29 @@ function BatchHeader({ state, batch }: { state: BatchesState; batch: Batch }) {
           <Icon name="more" />
         </button>
       </div>
-      <p className="truncate text-sm text-zinc-400">
-        {batch.location ? `${batch.location} · ` : ''}
-        {settingsSummary(batch)}
+      <p className="flex min-w-0 items-center gap-2 text-sm text-zinc-400">
+        <GameMark game={batch.game} size="sm" />
+        <span className="truncate">
+          {game.displayName} · {batch.location ? `${batch.location} · ` : ''}
+          {settingsSummary(batch)}
+        </span>
       </p>
+      <NewBatchSheet
+        open={newBatch}
+        onClose={() => setNewBatch(false)}
+        defaultGame={batch.game}
+        defaultName={`Batch ${state.batches.length + 1}`}
+        onCreated={state.selectBatch}
+      />
       <Sheet open={options} onClose={() => setOptions(false)} title="Batch options">
-        <button type="button" onClick={() => void addBatch().then(() => setOptions(false))} className={`${BUTTON_SECONDARY} self-start`}>
+        <button
+          type="button"
+          onClick={() => {
+            setOptions(false);
+            setNewBatch(true);
+          }}
+          className={`${BUTTON_SECONDARY} self-start`}
+        >
           New batch
         </button>
         <details className="rounded-xl bg-zinc-800/40">
