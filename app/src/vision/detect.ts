@@ -39,6 +39,12 @@ export interface DetectOptions {
    * to the card's real edge.
    */
   border?: number;
+  /**
+   * The border is light or coloured, as wide on every side (see
+   * CardRegions.lightBorder): an outline on its inner edge is pushed out to
+   * the card's edge where that shows just outside.
+   */
+  lightBorder?: boolean;
   /** Called for each rejected component, for the eval's failure report. */
   onReject?: (reason: string, detail: Record<string, number>) => void;
   /**
@@ -342,6 +348,77 @@ export function expandDarkBorder(quad: readonly Point[], gray: GrayImage, border
   return cornersOf([top, right, shifted(bottom.line, shift), left]);
 }
 
+/** Least step in grey level, medians along the side, that counts as the card's edge beyond a light border. */
+const LIGHT_EDGE_STEP = 14;
+/**
+ * Where the card's edge may lie beyond the border's inner edge, as a share of
+ * the border's width: narrow enough that a sleeve's edge just outside a card
+ * found whole (about 0.7 of a Pokémon border away) doesn't count.
+ */
+const LIGHT_EDGE_WINDOW = [0.85, 1.25] as const;
+
+/**
+ * Looks just outside one side of a quad for the card's edge beyond a light
+ * border: a step in grey level about the border's width out, with no step
+ * like it in between. Returns how far out the edge lies, or null.
+ */
+function lightBorderBeyond(a: Point, b: Point, gray: GrayImage, expected: number): number | null {
+  const line = lineThrough(a, b); // Its normal points into the quad.
+  const from = Math.max(3, Math.ceil(expected * LIGHT_EDGE_WINDOW[0]));
+  const to = Math.ceil(expected * LIGHT_EDGE_WINDOW[1]);
+  const steps = Math.ceil(distance(a, b));
+  const level: number[] = [];
+  for (let d = 0; d <= to + 4; d++) {
+    const samples: number[] = [];
+    for (let s = Math.floor(steps * 0.15); s <= Math.ceil(steps * 0.85); s += 2) {
+      const t = s / steps;
+      samples.push(grayAt(gray, a.x + (b.x - a.x) * t - line.nx * d, a.y + (b.y - a.y) * t - line.ny * d));
+    }
+    level.push(median(samples));
+  }
+  let edge = -1;
+  let strongest = 0;
+  for (let d = from; d <= to; d++) {
+    const local = Math.abs(level[d + 1]! - level[d - 1]!);
+    if (local > strongest) {
+      strongest = local;
+      edge = d;
+    }
+  }
+  if (edge < 0) return null;
+  const step = Math.abs((level[edge + 2]! + level[edge + 3]!) / 2 - (level[edge - 2]! + level[edge - 3]!) / 2);
+  if (step < LIGHT_EDGE_STEP) return null;
+  // Skip the blurred tail of the quad's own edge; from there out to the step it must be border.
+  const bandStart = Math.max(2, Math.ceil(expected * 0.35));
+  for (let d = bandStart; d + 2 <= edge - 2; d++) {
+    if (Math.abs(level[d + 2]! - level[d]!) > step * 0.5) return null;
+  }
+  return edge;
+}
+
+/**
+ * A light or coloured border on a busy background: the border's inner edge is
+ * a clean outline while the card's own edge merges with the background's
+ * texture, so the quad found is the frame, or partly the frame. Sides that
+ * show the card's edge just outside are pushed out to it; with three of them,
+ * the fourth follows by the same width, since the border is even all round.
+ * Returns null, leaving the quad alone, unless at least two sides show it.
+ */
+export function expandLightBorder(quad: readonly Point[], gray: GrayImage, border: number): Point[] | null {
+  const frameWidth = (distance(quad[0]!, quad[1]!) + distance(quad[3]!, quad[2]!)) / 2;
+  // The quad is taken to be the frame: the border's width as a share of the frame's.
+  const expected = (border / (1 - 2 * border)) * frameWidth;
+  if (expected < 4) return null;
+  const sides = [0, 1, 2, 3].map((i) => ({
+    line: lineThrough(quad[i]!, quad[(i + 1) % 4]!),
+    edge: lightBorderBeyond(quad[i]!, quad[(i + 1) % 4]!, gray, expected),
+  }));
+  const edges = sides.map((side) => side.edge).filter((edge): edge is number => edge !== null);
+  if (edges.length < 2) return null;
+  const typical = median([...edges]);
+  return cornersOf(sides.map((side) => (side.edge !== null ? shifted(side.line, side.edge) : edges.length >= 3 ? shifted(side.line, typical) : side.line)));
+}
+
 function contains(quad: readonly Point[], point: Point): boolean {
   for (let i = 0; i < 4; i++) {
     if (lineDistance(lineThrough(quad[i]!, quad[(i + 1) % 4]!), point) < 0) return false;
@@ -448,7 +525,11 @@ function shapeCheck(
   const { width, height } = gray;
   // Edge support is judged on the edges actually seen; the card's own edge, when found
   // beyond a dark border, is invisible to Canny by nature.
-  const expanded = options.border ? expandDarkBorder(seen, gray, options.border, options.aspect) : null;
+  const expanded = !options.border
+    ? null
+    : options.lightBorder
+      ? expandLightBorder(seen, gray, options.border)
+      : expandDarkBorder(seen, gray, options.border, options.aspect);
   let ordered = expanded ? orderCardCorners(expanded) : seen;
   const top = distance(ordered[0], ordered[1]);
   const right = distance(ordered[1], ordered[2]);

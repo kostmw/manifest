@@ -12,13 +12,15 @@
  *   npm run eval -- --set hires        # the sharper synthetic set (modern cards at 2× resolution)
  *   npm run eval -- --lock true-set    # every card scanned into a batch locked to its own set (M4's set lock)
  *   npm run eval -- --lock other-set   # …or to a set it isn't from: nothing may be auto-accepted
+ *   npm run eval -- --game pokemon     # Pokémon cards rendered from TCGdex's pictures (standard and phone sets)
+ *   npm run eval -- --game pokemon --lang own  # …each scanned into a batch of its own language (Japanese in Japanese)
  */
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Catalog } from '../../app/src/games/catalog';
-import { mtg } from '../../app/src/games/mtg/adapter';
+import { getGame, isGameId } from '../../app/src/games/registry';
 import type { NameDictionary, Printing } from '../../app/src/games/types';
 import { FINGERPRINT_VERSION } from '../../app/src/recognize/fingerprint';
 import { NameIndex } from '../../app/src/recognize/nameSearch';
@@ -64,27 +66,34 @@ const { values } = parseArgs({
     'ocr-model': { type: 'string', default: 'vendor/tessdata_fast' },
     // `cards`: read each photo as the app does from M5 on (recognizeCards: several cards when it finds them).
     reader: { type: 'string', default: 'frame' },
+    game: { type: 'string', default: 'mtg' },
+    // The batch's language, as the app passes it (games with a printing per language use it):
+    // a language code, or `own` for each card scanned into a batch of its own printing's language.
+    lang: { type: 'string', default: 'en' },
   },
 });
+if (!isGameId(values.game!)) throw new Error(`--game must be a game id, not ${values.game}`);
+const gameId = values.game;
+const game = getGame(gameId);
 
 const log = (message: string) => console.log(message);
 const dataDir = values.data!;
-const namesPath = join(dataDir, 'names.mtg.json');
+const namesPath = join(dataDir, `names.${gameId}.json`);
 if (!existsSync(namesPath)) {
-  console.error(`No card index at ${dataDir}. Run npm run index:build first.`);
+  console.error(`No ${game.displayName} index at ${dataDir}. Run npm run index:build first.`);
   process.exit(1);
 }
 
 let fixtures: Fixture[] = [];
-if (values.only !== 'synthetic') fixtures.push(...(await realScanFixtures(dataDir)));
+if (values.only !== 'synthetic') fixtures.push(...(await realScanFixtures(dataDir, gameId)));
 if (values.only !== 'real') {
   if (!(SYNTHETIC_VARIANTS as readonly string[]).includes(values.set!)) throw new Error(`--set must be one of ${SYNTHETIC_VARIANTS.join(', ')}`);
   fixtures.push(
-    ...(await syntheticFixtures({ cacheDir: values.cache!, regenerate: values.regenerate!, log, variant: values.set as SyntheticVariant })),
+    ...(await syntheticFixtures({ cacheDir: values.cache!, regenerate: values.regenerate!, log, variant: values.set as SyntheticVariant, game: gameId })),
   );
 }
-// Every card's frame (frame:borderless, frame:extended-art…), so each report breaks down by it.
-{
+// Every Magic card's frame (frame:borderless, frame:extended-art…), so each report breaks down by it.
+if (gameId === 'mtg') {
   const bulk = latestBulkFile();
   const frames = bulk ? await framesById(bulk, values.cache!) : null;
   fixtures = fixtures.map((fixture) => ({ ...fixture, tags: withFrame(fixture.tags, fixture.expectedId, frames) }));
@@ -105,10 +114,10 @@ const modelCache = resolve(values.cache!, 'tesseract', basename(modelDir));
 await mkdir(modelCache, { recursive: true });
 const ocr = await createTesseractEngine({ langPath: modelDir, cachePath: modelCache });
 
-const catalog = new Catalog(fileIndexSource(dataDir, 'mtg'), FINGERPRINT_VERSION);
+const catalog = new Catalog(fileIndexSource(dataDir, gameId), FINGERPRINT_VERSION);
 const printingSources = values['names-only']
   ? undefined
-  : { game: mtg, catalog, collectors: await catalog.collectors(dictionary) };
+  : { game, catalog, collectors: await catalog.collectors(dictionary) };
 if (printingSources && !(await catalog.hasFingerprints())) log('Note: this index has no fingerprints, so printings are found by text alone.');
 if (!['none', 'true-set', 'other-set'].includes(values.lock!)) throw new Error('--lock must be none, true-set or other-set');
 if (values.lock !== 'none' && !printingSources) throw new Error('--lock needs printings: drop --names-only');
@@ -121,7 +130,14 @@ async function lockFor(fixture: Fixture): Promise<string[] | undefined> {
   if (values.lock === 'true-set') return [expected.set];
   const printings = await catalog.printings(fixture.expectedName);
   // A modern set it isn't in (basic lands are in nearly every set, hence the long list).
-  return [['neo', 'dmu', 'woe', 'mkm', 'lea'].find((set) => !printings.some((entry) => entry.printing.set === set)) ?? 'zzz'];
+  const others = gameId === 'mtg' ? ['neo', 'dmu', 'woe', 'mkm', 'lea'] : ['svi', 'pal', 'obf', 'mew', 'par'];
+  return [others.find((set) => !printings.some((entry) => entry.printing.set === set)) ?? 'zzz'];
+}
+
+/** The batch's language, as --lang asks. */
+async function languageFor(fixture: Fixture): Promise<string> {
+  if (values.lang !== 'own') return values.lang!;
+  return (await expectedPrinting(fixture))?.lang ?? 'en';
 }
 
 /** The labelled printing, for reports and per-signal scoring. */
@@ -156,8 +172,9 @@ const failures: GalleryItem[] = [];
 for (const [index, fixture] of fixtures.entries()) {
   const frame = await readImage(fixture.path);
   const lockSets = await lockFor(fixture);
+  const language = printingSources ? await languageFor(fixture) : undefined;
   const recognizeOptions: RecognizeOptions = {
-    regions: mtg.regions,
+    regions: game.regions,
     names,
     ocr,
     readDespiteQuality: true,
@@ -165,7 +182,7 @@ for (const [index, fixture] of fixtures.entries()) {
     centerFallback: true,
     keepImages: true,
     ...(values['detect-size'] ? { detectSize: Number(values['detect-size']) } : {}),
-    ...(printingSources ? { printings: { ...printingSources, ...(lockSets ? { lockSets } : {}) } } : {}),
+    ...(printingSources ? { printings: { ...printingSources, ...(lockSets ? { lockSets } : {}), ...(language ? { language } : {}) } } : {}),
   };
   let result: Recognition;
   if (values.reader === 'cards') {
@@ -182,7 +199,7 @@ for (const [index, fixture] of fixtures.entries()) {
     result = await recognizeFrame(frame, recognizeOptions);
   }
   const expected = printingSources ? await expectedPrinting(fixture) : null;
-  const collectorFit = expected && result.collector ? mtg.matchCollector(result.collector, expected) : null;
+  const collectorFit = expected && result.collector ? game.matchCollector(result.collector, expected) : null;
   const outcome: EvalOutcome = {
     file: fixture.file,
     expectedName: fixture.expectedName,
@@ -312,13 +329,14 @@ if (signals.cards > 0) {
 
 const notes = [
   printingSources
-    ? 'Auto-accepts are judged on the exact printing (Scryfall id). A card is in the gallery when its top printing is wrong.'
+    ? 'Auto-accepts are judged on the exact printing. A card is in the gallery when its top printing is wrong.'
     : 'Names only (--names-only): printings were not identified, as in M2.',
-  'Synthetic photos are rendered from the same Scryfall scans the index uses, so they are optimistic. Real scans are the ground truth.',
+  `Synthetic photos are rendered from the same ${game.dataSource.name} pictures the index uses, so they are optimistic. Real scans are the ground truth.`,
   `Auto-accept threshold ${DEFAULT_DECISION.autoAccept}. OCR model: ${values['ocr-model']}. Latency is measured in Node on this machine, not on a phone.`,
   ...(values['detect-size'] ? [`Detection on a copy ${values['detect-size']} px on its long side (--detect-size).`] : []),
   ...(values.lock === 'true-set' ? ["Set lock (--lock true-set): each card was scanned into a batch locked to the card's own set."] : []),
   ...(values.lock === 'other-set' ? ["Set lock (--lock other-set): each card was scanned into a batch locked to a set it isn't from; none may be auto-accepted."] : []),
+  ...(game.languagePrintings ? [values.lang === 'own' ? "Language (--lang own): each card was scanned into a batch of its own printing's language." : `Batch language: ${values.lang}.`] : []),
 ];
 await writeFile(
   join(outDir, 'summary.json'),

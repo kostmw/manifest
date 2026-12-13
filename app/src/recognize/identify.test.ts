@@ -3,6 +3,7 @@ import { Catalog, type IndexSource } from '../games/catalog';
 import { buildCollectorIndex, CollectorIndex } from '../games/collectorIndex';
 import { encodeHashShard } from '../games/hashShard';
 import { mtg, MTG_REGIONS } from '../games/mtg/adapter';
+import type { GameAdapter } from '../games/adapter';
 import type { GameIndex, IndexFile, Printing } from '../games/types';
 import { applyHomography, homography, orderCardCorners } from '../vision/geometry';
 import { artCard, cardQuad, cornerError, placeCard, scryfallSmall as small } from '../vision/testScene';
@@ -110,6 +111,10 @@ async function identify(
     /** The card as photographed, when not the plain art (a flashlight's hotspot, say). */
     picture?: RgbaImage;
     extra?: { printing: Printing; art: number }[];
+    /** Magic unless given (a game whose names end in a logo, say). */
+    game?: GameAdapter;
+    /** The batch's language. */
+    language?: string;
   },
 ) {
   const corners = cardQuad({ x: 400, y: 520 }, 820, options.angle ?? 0.05);
@@ -122,11 +127,12 @@ async function identify(
     corners: orderCardCorners(corners),
     orientationKnown: options.title.confidence > 0.5,
     title: options.title,
-    game: mtg,
+    game: options.game ?? mtg,
     catalog,
     collectors: await catalog.collectors(dictionary),
     ocr: fakeOcr(options.collector ?? [], options.reads),
     ...(options.lockSets ? { lockSets: options.lockSets } : {}),
+    ...(options.language ? { language: options.language } : {}),
   });
 }
 
@@ -343,6 +349,65 @@ describe('identifyPrinting between names one letter apart (round 7: A Good Day t
   it('leaves the name unsure when the look-alike’s art is as close', async () => {
     const result = await identify(1, { title, picture: glared(1), extra: lookalike(1) });
     expect(result.nameConfidence).toBeLessThan(0.9);
+  });
+});
+
+describe('identifyPrinting between a name and the same name with a logo (Pokémon: Dudunsparce / Dudunsparce ex)', () => {
+  const logoGame: GameAdapter = { ...mtg, logoNames: true };
+  const withLogo = (art: number) => [{ printing: printing('Sol Ring ex', 'svi', '99', '2023-03-31'), art }];
+  // OCR reads the name and not the logo: both names read exactly alike.
+  const title: TitleMatch = {
+    candidates: [
+      { name: 'Sol Ring', distance: 0, similarity: 1 },
+      { name: 'Sol Ring ex', matchedFace: 'Sol Ring', distance: 0, similarity: 1 },
+    ],
+    confidence: 1,
+    reading: 'sol ring',
+  };
+
+  it('loads both and lets the artwork say which it is', async () => {
+    const result = await identify(7, { title, picture: artCard(7), extra: withLogo(7), game: logoGame });
+    expect(result.candidates[0]?.printing.id).toBe('svi-99');
+    expect(result.nameConfidence).toBeGreaterThanOrEqual(0.9);
+  });
+
+  it('stays unsure when the artwork can’t tell them apart', async () => {
+    const result = await identify(1, { title, extra: withLogo(1), game: logoGame });
+    expect(result.nameConfidence).toBeLessThan(0.9);
+  });
+
+  it('is unchanged for a game without logos: the title vouches for its own name only', async () => {
+    // The art finds Sol Ring ex all the same, but the title doesn't count for it.
+    const result = await identify(7, { title, picture: artCard(7), extra: withLogo(7) });
+    expect(result.candidates[0]?.printing.id).toBe('svi-99');
+    expect(result.nameConfidence).toBeLessThan(0.9);
+  });
+});
+
+describe('identifyPrinting in a batch of one language (Pokémon: the same art in English and Japanese)', () => {
+  const languageGame: GameAdapter = { ...mtg, languagePrintings: true };
+  const twins = [
+    { printing: printing('Pikachu', 'par', '18', '2023-11-03'), art: 11 },
+    { printing: { ...printing('ピカチュウ', 'sv4k', '18', '2023-10-27'), id: 'ja-sv4k-18', lang: 'ja' }, art: 11 },
+  ];
+
+  it("takes the batch's language when only the art reads", async () => {
+    const japanese = await identify(11, { title: junk, picture: artCard(11), extra: twins, game: languageGame, language: 'ja' });
+    expect(japanese.candidates[0]?.printing.id).toBe('ja-sv4k-18');
+    // The English printing is the same card, not a rival for the art.
+    expect(japanese.nameConfidence).toBeGreaterThanOrEqual(0.8);
+    const english = await identify(11, { title: junk, picture: artCard(11), extra: twins, game: languageGame, language: 'en' });
+    expect(english.candidates[0]?.printing.id).toBe('par-18');
+  });
+
+  it('keeps a clearly read English card English in a Japanese batch', async () => {
+    const result = await identify(11, { title: sure('Pikachu'), picture: artCard(11), extra: twins, game: languageGame, language: 'ja' });
+    expect(result.candidates[0]?.printing.id).toBe('par-18');
+  });
+
+  it('ignores the language for a game with one printing per card', async () => {
+    const result = await identify(11, { title: junk, picture: artCard(11), extra: twins, language: 'ja' });
+    expect(result.nameConfidence).toBeLessThan(0.8);
   });
 });
 

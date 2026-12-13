@@ -179,8 +179,33 @@ export function toPrintings(snapshot: TcgdexSnapshot): Printing[] {
   return printings;
 }
 
+/**
+ * Marks printed as a logo after the Pokémon's name ("Dudunsparce ex",
+ * "Charizard VMAX", "Mewtwo-EX", "Dialga G"): OCR reads the name in letters
+ * and the logo as junk, if at all.
+ */
+const LOGO_SUFFIX = /(?:[ -](?:ex|Ex|EX|GX|V|VMAX|VSTAR|V-UNION|BREAK|LV\.X|LEGEND|Prime|G|GL|E4|FB|C|δ|☆|◇))+$/u;
+
+/** A name without its logo, or null when it has none (or would be too short without it). */
+export function withoutLogo(name: string): string | null {
+  const base = name.replace(LOGO_SUFFIX, '').trim();
+  return base !== name && base.replace(/[^\p{L}]/gu, '').length >= 3 ? base : null;
+}
+
+/**
+ * Every name, and each name's spelling without its logo as a face of it
+ * (`faces`: the same mechanism as a Magic card's faces), so a title read as
+ * "Dudunsparce" finds Dudunsparce and Dudunsparce ex alike, and the artwork
+ * tells them apart.
+ */
 export function buildNameDictionary(printings: readonly Pick<Printing, 'name'>[]): NameDictionary {
-  return { names: [...new Set(printings.map((printing) => printing.name))].sort(), faces: {} };
+  const names = [...new Set(printings.map((printing) => printing.name))].sort();
+  const faces: Record<string, string[]> = {};
+  for (const name of names) {
+    const base = withoutLogo(name);
+    if (base) (faces[base] ??= []).push(name);
+  }
+  return { names, faces };
 }
 
 /** Only the fields the index uses, so the snapshot stays small. */

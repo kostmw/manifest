@@ -24,7 +24,8 @@ import {
   type CardPlacement,
 } from './fingerprint';
 import { COLLECTOR_CHARACTERS, COLLECTOR_NUMBER_CHARACTERS, type OcrEngine } from './ocr';
-import type { TitleMatch } from './titleMatch';
+import { normalizeName } from './nameSearch';
+import type { NameCandidate, TitleMatch } from './titleMatch';
 
 export type Signal = 'title' | 'hash' | 'collector';
 
@@ -69,7 +70,7 @@ export interface IdentifyInput {
   /** Whether the title read well enough to trust which way up the card is. */
   orientationKnown: boolean;
   title: TitleMatch;
-  game: Pick<GameAdapter, 'regions' | 'parseCollectorLine' | 'matchCollector' | 'printingPrior' | 'lockedSets'>;
+  game: Pick<GameAdapter, 'regions' | 'parseCollectorLine' | 'matchCollector' | 'printingPrior' | 'lockedSets' | 'logoNames' | 'languagePrintings'>;
   catalog: Catalog;
   collectors: CollectorIndex | null;
   ocr: OcrEngine;
@@ -79,6 +80,12 @@ export interface IdentifyInput {
    * name with none in them ranks a little lower and is flagged `outsideLock`.
    */
   lockSets?: readonly string[];
+  /**
+   * The batch's language. Where the game indexes a printing per language
+   * (`languagePrintings`), a name with no printing in it ranks lower, and
+   * isn't a rival for the art: the same card in another language.
+   */
+  language?: string;
   keepImages?: boolean;
   lap?: (stage: string) => void;
   /** Collects which paths were taken (see Recognition.trace). */
@@ -148,6 +155,12 @@ const OUTSIDE_LOCK_PENALTY = 0.3;
 const OUTSIDE_LOCK_CLEAR_TITLE = 0.85;
 const OUTSIDE_LOCK_PENALTY_UNCLEAR = 1;
 /**
+ * A name with no printing in the batch's language (Pikachu in a Japanese
+ * batch, whose Japanese printing has the same art): a title read clearly
+ * still wins, but a title that read nothing doesn't pick the language.
+ */
+const OTHER_LANGUAGE_PENALTY = 1;
+/**
  * With a set lock, nearest fingerprints from the locked sets this close join
  * the candidates too, though farther than GLOBAL_MAX_DISTANCE: the lock makes
  * them likely, and a foil under glare stays near 30 (round 10: Isolinear
@@ -183,6 +196,20 @@ const ART_TIE_GAP = 14;
 /** A title read at least this similar to its name, with at least this many letters, can be settled by the art. */
 const TIE_BREAK_SIMILARITY = 0.9;
 const TIE_BREAK_LETTERS = 6;
+/**
+ * A name and the same name with a logo ("Dudunsparce", "Dudunsparce ex") read
+ * exactly alike, so the art must settle it: the name's art at most
+ * ART_TIE_BREAK away, and every printing of the others at least this much
+ * farther. Not an absolute limit as for look-alike names: two Pokémon cards
+ * of one frame style are only 30–40 bits apart.
+ */
+const LOGO_ART_GAP = 16;
+/**
+ * What a title that names such a family vouches for when the art can't tell
+ * which of them this is: enough that the card counts as read (not taken for
+ * an unreadable outline), never enough to accept it unseen.
+ */
+const LOGO_UNTOLD_CAP = 0.6;
 
 /** The real card's place in the detected outline's own coordinates, given where that outline lies on the card. */
 export function placementFor(outline: { x: number; y: number; width: number; height: number }, size: { width: number; height: number }): CardPlacement {
@@ -459,6 +486,20 @@ function nearNumber(scored: PrintingCandidate[], collector: CollectorReading | n
   trace.push('collector:near');
 }
 
+/**
+ * The names the title reads exactly as its best one. Only for games whose
+ * names may end in a logo (GameAdapter.logoNames): there the name dictionary
+ * gives "Dudunsparce" as a face of Dudunsparce ex, and both read the same.
+ * Otherwise just the best name, as before.
+ */
+export function sameReadingAs(title: TitleMatch, game: Pick<GameAdapter, 'logoNames'>): string[] {
+  const top = title.candidates[0];
+  if (!top) return [];
+  if (!game.logoNames) return [top.name];
+  const key = (candidate: NameCandidate) => normalizeName(candidate.matchedFace ?? candidate.name);
+  return title.candidates.filter((c) => c === top || (c.similarity === top.similarity && key(c) === key(top))).map((c) => c.name);
+}
+
 /** Softmax share of the first of `scores`. */
 function share(scores: readonly number[], index: number): number {
   const max = Math.max(...scores);
@@ -492,9 +533,11 @@ export async function identifyPrinting(input: IdentifyInput): Promise<PrintingId
     for (const name of names) pool.get(name)!.sources.add(source);
   };
   const titleSimilarity = new Map(title.candidates.map((candidate) => [candidate.name, candidate.similarity]));
+  // Names the title reads exactly as its best one: a name and the same name with a logo after it.
+  const sameReading = sameReadingAs(title, game);
   // A sure title needs only its own printings; each other name could cost a shard download.
   const titleNames = title.candidates.map((candidate) => candidate.name);
-  await addNames(title.confidence >= SURE_TITLE ? titleNames.slice(0, 1) : titleNames, 'title');
+  await addNames(title.confidence >= SURE_TITLE ? sameReading : titleNames, 'title');
 
   const distances = new Map<string, { distance: number; query: Query }>();
   const measure = () => {
@@ -640,13 +683,18 @@ export async function identifyPrinting(input: IdentifyInput): Promise<PrintingId
     sureTitleName !== undefined && name !== sureTitleName && (distance === null || distance > GLOBAL_MAX_DISTANCE);
   const scored: PrintingCandidate[] = [];
   const outsideNames = new Set<string>();
+  const language = game.languagePrintings ? input.language : undefined;
+  const otherLanguage = new Set<string>();
   for (const [name, { entries: all, sources }] of pool) {
     // With a set lock, only the name's printings from the locked sets compete, when it has any.
     const locked = lock ? all.filter((entry) => lock.has(entry.printing.set)) : all;
     if (lock && locked.length === 0 && all.length > 0) outsideNames.add(name);
     const entries = locked.length > 0 ? locked : all;
     const clearTitle = (titleSimilarity.get(name) ?? 0) >= OUTSIDE_LOCK_CLEAR_TITLE;
-    const penalty = outsideNames.has(name) ? (clearTitle ? OUTSIDE_LOCK_PENALTY : OUTSIDE_LOCK_PENALTY_UNCLEAR) : 0;
+    if (language && all.length > 0 && all.every((entry) => entry.printing.lang !== language)) otherLanguage.add(name);
+    const penalty =
+      (outsideNames.has(name) ? (clearTitle ? OUTSIDE_LOCK_PENALTY : OUTSIDE_LOCK_PENALTY_UNCLEAR) : 0) +
+      (otherLanguage.has(name) ? OTHER_LANGUAGE_PENALTY : 0);
     for (const { printing } of entries) {
       const hashDistance = distances.get(printing.id)?.distance ?? null;
       const read = collector ? game.matchCollector(collector, printing) : null;
@@ -679,7 +727,7 @@ export async function identifyPrinting(input: IdentifyInput): Promise<PrintingId
   const sameName = scored.filter((candidate) => candidate.printing.name === topName);
   const nameDistance = Math.min(...sameName.map((c) => c.hashDistance ?? Number.POSITIVE_INFINITY));
   const titleTop = title.candidates[0];
-  const titleAgrees = titleTop?.name === topName;
+  const titleAgrees = titleTop !== undefined && sameReading.includes(topName);
   let fromTitle = titleAgrees ? title.confidence : 0;
   // Names one letter apart split the title's confidence between them; the art settles which.
   if (titleAgrees && titleTop.similarity >= TIE_BREAK_SIMILARITY && topName.replace(/[^a-z]/gi, '').length >= TIE_BREAK_LETTERS && nameDistance <= ART_TIE_BREAK) {
@@ -694,6 +742,18 @@ export async function identifyPrinting(input: IdentifyInput): Promise<PrintingId
       fromTitle = Math.max(fromTitle, titleTop.similarity);
       trace.push('art-tie-break');
     }
+  }
+  // The title read the name but not its logo ("Dudunsparce" for Dudunsparce ex): only the art
+  // (or the collector line, below) says which of the names that read alike this is.
+  const siblings = sameReading.filter((name) => name !== topName);
+  if (titleAgrees && siblings.length > 0) {
+    const siblingArt = siblings.map((sibling) => {
+      const printings = scored.filter((c) => c.printing.name === sibling);
+      return printings.length > 0 && printings.every((c) => c.hashDistance !== null) ? Math.min(...printings.map((c) => c.hashDistance!)) : null;
+    });
+    const told = nameDistance <= ART_TIE_BREAK && siblingArt.every((d) => d !== null && d - nameDistance >= LOGO_ART_GAP);
+    if (told) trace.push('logo-by-art');
+    else fromTitle = Math.min(fromTitle, LOGO_UNTOLD_CAP);
   }
   // A collector reading only vouches for a name when that printing's art doesn't plainly
   // contradict it, even when nothing else matches either: a misread number can name another card
@@ -720,7 +780,9 @@ export async function identifyPrinting(input: IdentifyInput): Promise<PrintingId
           ? 0.75
           : 0;
   if (titleAgrees && fromCollector > 0) trace.push('collector:agrees');
-  const otherDistance = Math.min(...scored.filter((c) => c.printing.name !== topName).map((c) => c.hashDistance ?? Number.POSITIVE_INFINITY));
+  // The same card in another language than the batch's has the same art, and is no rival.
+  const rivalNames = (name: string) => name !== topName && (otherLanguage.has(topName) || !otherLanguage.has(name));
+  const otherDistance = Math.min(...scored.filter((c) => rivalNames(c.printing.name)).map((c) => c.hashDistance ?? Number.POSITIVE_INFINITY));
   const fromHash =
     nameDistance <= 12 && otherDistance - nameDistance >= 10 ? 0.85 : nameDistance <= 16 && otherDistance - nameDistance >= 6 ? 0.5 : 0;
   // Every printing of the name has plainly other artwork: whatever the title or collector line
