@@ -28,7 +28,7 @@ jobs:
       # Fingerprints are cached with the image version they came from (one file per game), so a
       # nightly build only downloads new or changed card images. A game's first build downloads all
       # of them: Magic's 110k small images take 1.5 hours at a polite 20 a second, Pokémon's
-      # pictures in three languages about as long at 10 a second. The old Magic-only key is still
+      # 24k pictures in three languages about 40 minutes at 10 a second. The old Magic-only key is still
       # restored, so its cache carries over.
       - uses: actions/cache@v6
         with:

@@ -4,6 +4,16 @@
     "en": {
       "sets": [
         {
+          "id": "A1",
+          "name": "Genetic Apex",
+          "serie": { "id": "tcgp", "name": "Pokémon TCG Pocket" },
+          "releaseDate": "2024-10-30",
+          "cardCount": { "total": 286, "official": 226 },
+          "cards": [
+            { "id": "A1-001", "localId": "001", "name": "Bulbasaur", "image": "https://assets.tcgdex.net/en/tcgp/A1/001" }
+          ]
+        },
+        {
           "id": "swsh3",
           "name": "Darkness Ablaze",
           "serie": { "id": "swsh", "name": "Sword & Shield" },

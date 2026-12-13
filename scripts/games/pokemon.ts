@@ -3,11 +3,12 @@
  * (MIT) that needs no key and covers many languages. The owner wants English,
  * Japanese and Korean cards (2026-12-12).
  *
- * TCGdex has no bulk file, so the build reads its REST API, politely and only
- * in lists: per language, the set list, each set (its cards, release date,
- * printed code and size), and the category, variant and rarity lists (each
- * names every card of that kind). That is a few hundred requests a language
- * instead of one per card. The answers are kept as one snapshot,
+ * TCGdex has no bulk file, so the build reads its API, politely and only in
+ * lists: per language, the set list, each set (its cards, release date,
+ * printed code and size), the category and rarity lists (each names every
+ * card of that kind), and every card's variants in one GraphQL query (the
+ * REST variant lists come back empty). That is a few hundred requests a
+ * language instead of one per card. The answers are kept as one snapshot,
  * `tcgdex-<date>.json.gz` in the cache directory, which `--source` reads back
  * (tests/fixtures/tcgdex-sample.json is one).
  */
@@ -42,6 +43,8 @@ export interface TcgdexVariants {
   reverse?: boolean;
   holo?: boolean;
   firstEdition?: boolean;
+  /** A "W" promo stamp (old Wizards promos). */
+  wPromo?: boolean;
 }
 
 export interface TcgdexSet {
@@ -129,6 +132,9 @@ function valuesById(lists: Record<string, string[]>): Map<string, string[]> {
   return out;
 }
 
+/** Series that exist only in an app (Pokémon TCG Pocket), so there is no card to scan. */
+const DIGITAL_SERIES = new Set(['tcgp']);
+
 const bySetOrder = (a: TcgdexSet, b: TcgdexSet) => (a.releaseDate ?? '').localeCompare(b.releaseDate ?? '') || a.id.localeCompare(b.id);
 
 /** Every card of the snapshot as a printing, English first. */
@@ -141,6 +147,7 @@ export function toPrintings(snapshot: TcgdexSnapshot): Printing[] {
     const variants = valuesById(data.variants);
     const rarities = valuesById(data.rarities);
     for (const set of [...data.sets].sort(bySetOrder)) {
+      if (DIGITAL_SERIES.has(set.serie?.id ?? '')) continue;
       const code = setCode(set);
       for (const card of set.cards) {
         const name = card.name?.trim();
@@ -200,7 +207,7 @@ function sortedRecord(entries: [string, string[]][]): Record<string, string[]> {
   return Object.fromEntries(entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }
 
-/** Every value of a list endpoint (`/categories`, `/variants`, `/rarities`) with the ids of its cards. */
+/** Every value of a list endpoint (`/categories`, `/rarities`) with the ids of its cards. */
 async function fetchLists(fetcher: PoliteFetcher, url: string): Promise<Record<string, string[]>> {
   const values = (await fetcher.json<string[]>(url)) ?? [];
   const entries = await Promise.all(
@@ -212,6 +219,37 @@ async function fetchLists(fetcher: PoliteFetcher, url: string): Promise<Record<s
   return sortedRecord(entries);
 }
 
+/**
+ * Every card's variants in the language, as variant → card ids like the other
+ * lists. REST's `/variants/<name>` lists are empty, and a card at a time would
+ * be tens of thousands of requests; one GraphQL query answers for them all.
+ */
+async function fetchVariants(fetcher: PoliteFetcher, lang: string): Promise<Record<string, string[]>> {
+  const query = `{ cards @locale(lang: "${lang}") { id variants { normal reverse holo firstEdition wPromo } } }`;
+  const answer = await fetcher.json<{ data?: { cards?: ({ id: string; variants?: TcgdexVariants | null } | null)[] | null }; errors?: { message: string }[] }>(
+    `${API}/graphql`,
+    JSON.stringify({ query }),
+  );
+  const cards = answer?.data?.cards;
+  if (!cards || answer?.errors?.length) throw new Error(`TCGdex ${lang} variants: ${answer?.errors?.[0]?.message ?? 'no answer'}`);
+  return variantLists(cards);
+}
+
+/** Cards with their variants → variant → ids of the cards that have it. */
+export function variantLists(cards: readonly ({ id: string; variants?: TcgdexVariants | null } | null)[]): Record<string, string[]> {
+  const lists = new Map<string, string[]>();
+  for (const card of cards) {
+    if (!card) continue;
+    for (const [variant, has] of Object.entries(card.variants ?? {})) {
+      if (!has) continue;
+      const ids = lists.get(variant) ?? [];
+      ids.push(card.id);
+      lists.set(variant, ids);
+    }
+  }
+  return sortedRecord([...lists].map(([variant, ids]): [string, string[]] => [variant, ids.sort()]));
+}
+
 async function fetchLanguage(fetcher: PoliteFetcher, lang: string, log: (message: string) => void): Promise<TcgdexLanguageData> {
   const base = `${API}/${lang}`;
   const list = (await fetcher.json<{ id: string }[]>(`${base}/sets`)) ?? [];
@@ -220,7 +258,7 @@ async function fetchLanguage(fetcher: PoliteFetcher, lang: string, log: (message
   ).filter((set): set is TcgdexSet => set !== null);
   const [categories, variants, rarities] = [
     await fetchLists(fetcher, `${base}/categories`),
-    await fetchLists(fetcher, `${base}/variants`),
+    await fetchVariants(fetcher, lang),
     await fetchLists(fetcher, `${base}/rarities`),
   ];
   const cards = sets.reduce((sum, set) => sum + (set.cards?.length ?? 0), 0);

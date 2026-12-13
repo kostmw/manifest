@@ -55,8 +55,8 @@ export class PoliteFetcher {
     }
   }
 
-  /** The body of a successful response, or null on 404 (an image Scryfall doesn't have). */
-  async bytes(url: string): Promise<Uint8Array | null> {
+  /** The body of a successful response, or null on 404 (an image Scryfall doesn't have). `post` sends a JSON body. */
+  async bytes(url: string, post?: string): Promise<Uint8Array | null> {
     await this.slot();
     try {
       for (let attempt = 1; ; attempt++) {
@@ -64,7 +64,11 @@ export class PoliteFetcher {
         let response: Response;
         try {
           // A connection that hangs (a dropped network, a laptop gone to sleep) would otherwise stall the build.
-          response = await fetch(url, { headers: this.options.headers, signal: AbortSignal.timeout(this.timeoutMs) });
+          response = await fetch(url, {
+            headers: post === undefined ? this.options.headers : { ...this.options.headers, 'Content-Type': 'application/json' },
+            ...(post === undefined ? {} : { method: 'POST', body: post }),
+            signal: AbortSignal.timeout(this.timeoutMs),
+          });
         } catch (error) {
           if (attempt >= this.maxAttempts) throw error;
           await sleep(1000 * attempt);
@@ -88,8 +92,8 @@ export class PoliteFetcher {
   }
 
   /** A JSON document, or null on 404. */
-  async json<T>(url: string): Promise<T | null> {
-    const bytes = await this.bytes(url);
+  async json<T>(url: string, post?: string): Promise<T | null> {
+    const bytes = await this.bytes(url, post);
     return bytes ? (JSON.parse(new TextDecoder().decode(bytes)) as T) : null;
   }
 }

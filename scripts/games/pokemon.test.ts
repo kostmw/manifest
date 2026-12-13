@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { CollectorIndex } from '../../app/src/games/collectorIndex';
 import type { IndexManifest, Printing } from '../../app/src/games/types';
 import { writeGameIndex, writeManifest } from '../writeIndex';
-import { categoryOf, pokemonIndexBuilder, readSnapshot, setCode, tcgdexImages, toPrintings } from './pokemon';
+import { categoryOf, pokemonIndexBuilder, readSnapshot, setCode, tcgdexImages, toPrintings, variantLists } from './pokemon';
 
 const SAMPLE = 'tests/fixtures/tcgdex-sample.json';
 
@@ -61,6 +61,10 @@ describe('toPrintings', () => {
     expect(find(all, 'ja-SV1S-071').attrs?.category).toBe('Trainer');
   });
 
+  it("leaves out Pokémon TCG Pocket, which exists only in an app", async () => {
+    expect((await printings()).some((printing) => printing.attrs?.tcgdex === 'A1-001')).toBe(false);
+  });
+
   it('lists English first, each language in release order', async () => {
     const all = await printings();
     expect(all.map((printing) => printing.id)).toEqual([
@@ -77,6 +81,20 @@ describe('toPrintings', () => {
       'ja-SV1S-071',
       'ko-SV1S-020',
     ]);
+  });
+});
+
+describe('variantLists', () => {
+  it("turns every card's variants into lists of the cards with each", () => {
+    expect(
+      variantLists([
+        { id: 'swsh3-20', variants: { normal: false, reverse: false, holo: true } },
+        { id: 'swsh3-136', variants: { normal: true, reverse: true, holo: false, firstEdition: false } },
+        { id: 'base1-58', variants: { normal: true, firstEdition: true } },
+        { id: 'xy-1', variants: null },
+        null,
+      ]),
+    ).toEqual({ firstEdition: ['base1-58'], holo: ['swsh3-20'], normal: ['base1-58', 'swsh3-136'], reverse: ['swsh3-136'] });
   });
 });
 
