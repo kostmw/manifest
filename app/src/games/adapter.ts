@@ -18,6 +18,13 @@ export interface CardRegions {
   size: { width: number; height: number };
   /** Printed border width at the top and sides, as a share of the card's width. Helps detection on dark mats. */
   border: number;
+  /**
+   * The border is light or coloured and as wide on every side (Pokémon's
+   * yellow and silver). On a busy background the card's own edge merges with
+   * the background while the border's inner edge stays a clean outline, so
+   * detection looks for the card's edge just outside it (vision/detect.ts).
+   */
+  lightBorder?: boolean;
   /** The band searched for the title line; see recognize/titleCrop. */
   title: TitleRegion;
   /** The band searched for the collector line (MTG: bottom left); see recognize/collectorCrop. */
@@ -94,6 +101,20 @@ export interface GameAdapter {
    * `isFoil` says which finishes are of that kind.
    */
   foilLabel: string;
+  /**
+   * Names may end in a mark printed as a logo that OCR can't read (Pokémon's
+   * "ex", "V", "VMAX"), given in the name dictionary as faces without it.
+   * Title candidates that read the same are then told apart by the artwork
+   * alone (identify.ts).
+   */
+  logoNames?: boolean;
+  /**
+   * The index holds a card once per language, each printing with the same
+   * artwork (Pokémon's English, Japanese and Korean). Neither the art nor an
+   * English OCR of a Japanese title tells them apart, so the batch's language
+   * says which printing a scan is (identify.ts).
+   */
+  languagePrintings?: boolean;
   languages: readonly Choice[];
   conditions: readonly Choice[];
   defaultLang: string;
@@ -105,7 +126,7 @@ export interface GameAdapter {
   /** Reads set, number and language out of the OCR text of the collector line's rows. Null when there is nothing useful. */
   parseCollectorLine: (lines: readonly string[]) => CollectorReading | null;
   /** How well a reading fits a printing, knowing how this game prints codes on promos and reprints. */
-  matchCollector: (reading: CollectorReading, printing: Pick<Printing, 'set' | 'number'>) => CollectorMatch;
+  matchCollector: (reading: CollectorReading, printing: Pick<Printing, 'set' | 'number'> & Partial<Pick<Printing, 'attrs'>>) => CollectorMatch;
   /**
    * A small score for how common this kind of printing is in a collection (0
    * for a normal one, about -0.1 for a promo), which breaks ties between

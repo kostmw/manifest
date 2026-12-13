@@ -1,7 +1,7 @@
 /**
  * Downloads card images for the eval set, politely: one request at a time,
- * at least 100 ms apart, honouring HTTP 429, and cached by Scryfall id so a
- * card is only ever fetched once. Images go to .cache, never into git.
+ * at least 100 ms apart, honouring HTTP 429, and cached by printing id so a
+ * card is only ever fetched once (Scryfall's images, or TCGdex's for Pokémon). Images go to .cache, never into git.
  */
 import { existsSync } from 'node:fs';
 import { mkdir, rename, writeFile } from 'node:fs/promises';
@@ -27,7 +27,7 @@ export async function fetchImages(
 ): Promise<void> {
   await mkdir(cacheDir, { recursive: true });
   const missing = cards.filter((card) => !existsSync(cachedImagePath(cacheDir, card.id)));
-  if (missing.length > 0) log(`Downloading ${missing.length} card images from Scryfall…`);
+  if (missing.length > 0) log(`Downloading ${missing.length} card images from ${new URL(missing[0]!.image).host}…`);
 
   let last = 0;
   for (const [index, card] of missing.entries()) {
@@ -38,12 +38,12 @@ export async function fetchImages(
 
       const response = await fetch(card.image, { headers: HEADERS });
       if (response.status === 429 || response.status >= 500) {
-        if (attempt >= MAX_ATTEMPTS) throw new Error(`Scryfall image ${card.id}: HTTP ${response.status}`);
+        if (attempt >= MAX_ATTEMPTS) throw new Error(`Image ${card.id}: HTTP ${response.status}`);
         const retryAfter = Number(response.headers.get('Retry-After'));
         await sleep(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 2000 * attempt);
         continue;
       }
-      if (!response.ok) throw new Error(`Scryfall image ${card.id}: HTTP ${response.status}`);
+      if (!response.ok) throw new Error(`Image ${card.id}: HTTP ${response.status}`);
 
       const path = cachedImagePath(cacheDir, card.id);
       await writeFile(`${path}.partial`, new Uint8Array(await response.arrayBuffer()));

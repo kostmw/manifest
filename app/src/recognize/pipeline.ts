@@ -34,11 +34,13 @@ export const DEFAULT_DECISION: DecisionThresholds = { autoAccept: 0.9, retryRota
 
 /** What exact-printing identification needs; without it, recognition stops at the name. */
 export interface PrintingSources {
-  game: Pick<GameAdapter, 'regions' | 'parseCollectorLine' | 'matchCollector' | 'printingPrior' | 'lockedSets'>;
+  game: Pick<GameAdapter, 'regions' | 'parseCollectorLine' | 'matchCollector' | 'printingPrior' | 'lockedSets' | 'logoNames' | 'languagePrintings'>;
   catalog: Catalog;
   collectors: CollectorIndex | null;
   /** The batch's set lock (see identify.ts); a card from outside it is never auto-accepted. */
   lockSets?: readonly string[];
+  /** The batch's language, for games that index a printing per language (see identify.ts). */
+  language?: string;
 }
 
 export interface RecognizeOptions {
@@ -182,6 +184,7 @@ async function readTitle(card: RgbaImage, options: RecognizeOptions, rotated: bo
 export const detectOptions = (regions: CardRegions, workingSize?: number) => ({
   aspect: regions.size.width / regions.size.height,
   border: regions.border,
+  ...(regions.lightBorder ? { lightBorder: true } : {}),
   ...(workingSize ? { workingSize } : {}),
 });
 

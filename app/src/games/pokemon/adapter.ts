@@ -30,20 +30,30 @@ const EXTRA_COLUMNS: readonly ExtraColumn[] = [
  */
 export const POKEMON_REGIONS: CardRegions = {
   size: { width: 488, height: 680 },
-  border: 0.045,
+  // 19 px of 488 on every side, measured on TCGdex's pictures of every era.
+  border: 0.039,
+  lightBorder: true,
   title: {
     search: { x: 22, y: 14, width: 340, height: 96 },
     wide: { x: 12, y: 14, width: 360, height: 96 },
     lineHeight: 28,
     expectedCenterY: 46,
   },
-  // Regulation mark, set code, language and number at the bottom left from Sword & Shield on,
-  // under the illustrator's line.
-  collector: { search: { x: 16, y: 624, width: 300, height: 56 }, lineHeight: 10, maxLines: 2 },
+  // Regulation mark, set code (white on a dark box from Scarlet & Violet on), language and number/size at
+  // the bottom left from Sword & Shield on, between the illustrator's line and the copyright line.
+  // Measured on TCGdex's pictures: the number line lies at y 640–660. Older cards print the number at
+  // the bottom right, outside this band, and are found by their name and artwork.
+  collector: { search: { x: 16, y: 626, width: 244, height: 50 }, lineHeight: 13, maxLines: 2, reversedBoxes: true },
   art: { x: 38, y: 64, width: 412, height: 276 },
   outlines: [
     { id: 'frame-line', box: { x: 22, y: 22, width: 444, height: 636 } },
     { id: 'sleeve', box: { x: -13.5, y: -13.5, width: 515, height: 707 } },
+  ],
+  // Pieces of a card that detection can take for a whole one, turned sideways: the art box
+  // (412×276, close to a card's shape on its side) and everything below it.
+  pieces: [
+    { id: 'art', box: { x: 38, y: 64, width: 412, height: 276 } },
+    { id: 'below-art', box: { x: 0, y: 344, width: 488, height: 336 } },
   ],
 };
 
@@ -61,6 +71,8 @@ export const pokemon: GameAdapter = {
   finishes: FINISHES,
   // A holo card is holo by nature; what a batch sorts out is the reverse holos.
   foilLabel: 'Reverse holo',
+  logoNames: true,
+  languagePrintings: true,
   languages: [
     { code: 'en', label: 'English' },
     { code: 'ja', label: 'Japanese' },

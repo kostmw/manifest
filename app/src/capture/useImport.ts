@@ -13,7 +13,8 @@ import { holdScreenOn } from './useWakeLock';
 let release: (() => void) | null = null;
 
 export const imports = new ImportRunner({
-  read: async (file, batch) => (await loadedRecognizer(batch.game)).importFile(file, { game: batch.game, lockSets: batch.settings.lockSets ?? [] }),
+  read: async (file, batch) =>
+    (await loadedRecognizer(batch.game)).importFile(file, { game: batch.game, lockSets: batch.settings.lockSets ?? [], language: batch.settings.defaultLang }),
   batch: (id) => db.batches.get(id),
   file: async (batch, scan, timings) => {
     const scanId = crypto.randomUUID();

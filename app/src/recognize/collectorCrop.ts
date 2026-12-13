@@ -25,6 +25,12 @@ export interface CollectorRegion {
    * number. COLLECTOR_NUMBER_CHARACTERS when not given.
    */
   numberCharacters?: string;
+  /**
+   * The line prints some text white on a dark box (Pokémon's set code and
+   * language, "JTG EN"). Binarized, such a box is one black blob; its inside
+   * is turned back into dark text on white before OCR.
+   */
+  reversedBoxes?: boolean;
 }
 
 export interface CollectorLineCrop {
@@ -54,6 +60,96 @@ const END_GAP = 34;
  * still outweighing the number on some cards; measured on the eval sets).
  */
 const LINE_FINDING_SHARE = 0.25;
+
+/** A blob this solid (ink over its bounding box), as tall as the line, is a box with text inside. */
+const BOX_FILL = 0.45;
+/** A box runs the line's whole height; letters and digits, even bold ones run together, about half. */
+const BOX_HEIGHT = 0.8;
+
+/**
+ * Turns solid dark boxes in a binarized line (black ink on white) inside out,
+ * so white text printed on them reads as black text on white. A box is an
+ * ink blob nearly the line's height (BOX_HEIGHT), at least 0.8 times as wide
+ * as it is tall, that fills BOX_FILL of its bounding box: letters and digits
+ * are shorter, even bold italic ones that run together into one blob as wide
+ * as a box (Pokémon's "078"). The box itself turns white,
+ * and so does the paper around its rounded corners; only what the box
+ * encloses turns black.
+ */
+export function invertSolidBoxes(image: GrayImage): GrayImage {
+  const { width, height, data } = image;
+  const label = new Int32Array(width * height).fill(-1);
+  const ink = (i: number) => data[i]! < 128;
+  const neighbours = (i: number, x0: number, y0: number, x1: number, y1: number): number[] => {
+    const x = i % width;
+    const y = (i - x) / width;
+    return [x > x0 ? i - 1 : -1, x < x1 ? i + 1 : -1, y > y0 ? i - width : -1, y < y1 ? i + width : -1].filter((j) => j >= 0);
+  };
+  let out: GrayImage | null = null;
+  for (let start = 0, id = 0; start < data.length; start++) {
+    if (label[start] !== -1 || !ink(start)) continue;
+    const box = { x0: width, y0: height, x1: -1, y1: -1 };
+    let count = 0;
+    const stack = [start];
+    label[start] = id;
+    while (stack.length > 0) {
+      const i = stack.pop()!;
+      const x = i % width;
+      const y = (i - x) / width;
+      count++;
+      box.x0 = Math.min(box.x0, x);
+      box.x1 = Math.max(box.x1, x);
+      box.y0 = Math.min(box.y0, y);
+      box.y1 = Math.max(box.y1, y);
+      for (const j of neighbours(i, 0, 0, width - 1, height - 1)) {
+        if (label[j] === -1 && ink(j)) {
+          label[j] = id;
+          stack.push(j);
+        }
+      }
+    }
+    const w = box.x1 - box.x0 + 1;
+    const h = box.y1 - box.y0 + 1;
+    const blob = id++;
+    if (h < height * BOX_HEIGHT || w < h * 0.8 || count < w * h * BOX_FILL) continue;
+
+    // Paper inside the bounding box that reaches its edge is outside the box (its rounded corners).
+    const outside = new Uint8Array(w * h);
+    const local = (i: number) => {
+      const x = i % width;
+      return ((i - x) / width - box.y0) * w + (x - box.x0);
+    };
+    const fill: number[] = [];
+    for (let y = box.y0; y <= box.y1; y++) {
+      for (let x = box.x0; x <= box.x1; x++) {
+        const i = y * width + x;
+        const edge = x === box.x0 || x === box.x1 || y === box.y0 || y === box.y1;
+        if (edge && label[i] !== blob && !outside[local(i)]) {
+          outside[local(i)] = 1;
+          fill.push(i);
+        }
+      }
+    }
+    while (fill.length > 0) {
+      for (const j of neighbours(fill.pop()!, box.x0, box.y0, box.x1, box.y1)) {
+        if (label[j] !== blob && !outside[local(j)]) {
+          outside[local(j)] = 1;
+          fill.push(j);
+        }
+      }
+    }
+    out ??= { width, height, data: data.slice() };
+    for (let y = box.y0; y <= box.y1; y++) {
+      for (let x = box.x0; x <= box.x1; x++) {
+        const i = y * width + x;
+        // The box turns white, and what it encloses inside out (a white "O" on it keeps its hole).
+        if (label[i] === blob) out.data[i] = 255;
+        else if (!outside[local(i)]) out.data[i] = ink(i) ? 255 : 0;
+      }
+    }
+  }
+  return out ?? image;
+}
 
 /** Whites out everything after the first gap of `gap` empty columns that follows some ink. */
 export function cutAtGap(image: GrayImage, gap: number): GrayImage {
@@ -117,7 +213,8 @@ export function cropCollectorLines(frame: RgbaImage, mapping: CardMapping, regio
     const line: GrayImage = { width: band.width, height: y1 - y0, data: band.data.slice(y0 * band.width, y1 * band.width) };
     // The whole line decides which colour is ink: a strip of frame edge caught at the top or
     // bottom must not outvote the dark border the text sits on.
-    const { image, inverted } = binarizeLine(line, 1);
+    const { image: binary, inverted } = binarizeLine(line, 1);
+    const image = region.reversedBoxes ? invertSolidBoxes(binary) : binary;
     return {
       image: pad(cutAtGap(image, END_GAP * SCALE), PADDING),
       alternative: pad(stretched(line, inverted), PADDING),

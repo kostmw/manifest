@@ -2,11 +2,14 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Printing } from '../../app/src/games/types';
+import type { GameId, Printing } from '../../app/src/games/types';
 import type { Point } from '../../app/src/vision/geometry';
+import { warpQuad } from '../../app/src/vision/rectify';
 import { cachedImagePath, fetchImages } from './fetchImages';
+import type { RgbaImage } from '../../app/src/vision/image';
 import { encodeJpeg, readImage } from './imageIo';
-import { selectEvalCards, selectPhoneCards } from './selectCards';
+import { latestTcgdexSnapshot, selectPokemonCards, selectPokemonPhoneCards } from './pokemonCards';
+import { selectEvalCards, selectPhoneCards, type PhoneCard } from './selectCards';
 import { createRng, phoneParams, randomParams, renderSynthetic, scaleParams, seedFrom, type PhoneScene, type SynthParams } from './synthesize';
 
 export interface Fixture {
@@ -33,22 +36,22 @@ export interface RealScanLabel {
 const REAL_DIR = 'tests/fixtures/real-scans';
 
 /** Looks printings up by id. The index shards by name, so this reads them all; fine for an eval. */
-async function namesForIds(dataDir: string, ids: Set<string>): Promise<Map<string, string>> {
+async function namesForIds(dataDir: string, ids: Set<string>, game: GameId): Promise<Map<string, string>> {
   const found = new Map<string, string>();
   if (ids.size === 0) return found;
-  for (const file of readdirSync(dataDir).filter((name) => name.startsWith('printings.mtg.'))) {
+  for (const file of readdirSync(dataDir).filter((name) => name.startsWith(`printings.${game}.`))) {
     const printings = JSON.parse(await readFile(join(dataDir, file), 'utf8')) as Printing[];
     for (const printing of printings) if (ids.has(printing.id)) found.set(printing.id, printing.name);
   }
   return found;
 }
 
-export async function realScanFixtures(dataDir: string): Promise<Fixture[]> {
+export async function realScanFixtures(dataDir: string, game: GameId = 'mtg'): Promise<Fixture[]> {
   const labelsPath = join(REAL_DIR, 'labels.json');
   if (!existsSync(labelsPath)) return [];
   const labels = JSON.parse(await readFile(labelsPath, 'utf8')) as Record<string, RealScanLabel>;
-  const entries = Object.entries(labels).filter(([file, label]) => label.game === 'mtg' && existsSync(join(REAL_DIR, file)));
-  const names = await namesForIds(dataDir, new Set(entries.filter(([, l]) => !l.name).map(([, l]) => l.id)));
+  const entries = Object.entries(labels).filter(([file, label]) => label.game === game && existsSync(join(REAL_DIR, file)));
+  const names = await namesForIds(dataDir, new Set(entries.filter(([, l]) => !l.name).map(([, l]) => l.id)), game);
   return entries.flatMap(([file, label]) => {
     const expectedName = label.name ?? names.get(label.id);
     if (!expectedName) {
@@ -106,21 +109,49 @@ const VARIANTS: Record<
 
 const PHONE_SCENES: readonly PhoneScene[] = ['plain', 'tilt', 'dim'];
 
+/** The cards a set is drawn from: Magic's from the Scryfall bulk file, Pokémon's from the TCGdex snapshot. */
+async function evalCardsFor(game: GameId, phone: boolean): Promise<PhoneCard[]> {
+  if (game === 'pokemon') {
+    const snapshot = latestTcgdexSnapshot();
+    if (!snapshot) throw new Error('No TCGdex snapshot in .cache/bulk. Run npm run index:build -- --games pokemon first.');
+    return phone ? selectPokemonPhoneCards(snapshot) : (await selectPokemonCards(snapshot)).map((card) => ({ ...card, foil: false }));
+  }
+  const bulk = latestBulkFile();
+  if (!bulk) throw new Error('No Scryfall bulk file in .cache/bulk. Run npm run index:build first.');
+  return phone ? selectPhoneCards(bulk) : (await selectEvalCards(bulk)).map((card) => ({ ...card, foil: false }));
+}
+
+/**
+ * The card at its printed shape. TCGdex's pictures are 600×825, a little
+ * wider than a 63×88 mm card; the index maps the whole picture onto the card
+ * as well, so the rendered card is the picture stretched to the card's shape.
+ */
+function trueShape(image: RgbaImage, game: GameId): RgbaImage {
+  if (game === 'mtg') return image;
+  const height = Math.round((image.width * 88) / 63);
+  const { width, height: h } = image;
+  return warpQuad(image, [{ x: 0, y: 0 }, { x: width, y: 0 }, { x: width, y: h }, { x: 0, y: h }], { width, height });
+}
+
 /** Builds a synthetic set once (deterministic) and reuses it from .cache afterwards. */
 export async function syntheticFixtures(options: {
   cacheDir: string;
   regenerate: boolean;
   log: (m: string) => void;
   variant?: SyntheticVariant;
+  /** Magic by default. Pokémon sets live under `<cache>/pokemon/` and are drawn from TCGdex's pictures. */
+  game?: GameId;
 }): Promise<Fixture[]> {
+  const game = options.game ?? 'mtg';
   const variant = VARIANTS[options.variant ?? 'standard'];
-  const dir = join(options.cacheDir, variant.dir);
+  const setDir = game === 'mtg' ? variant.dir : `${game}/${variant.dir}`;
+  const dir = join(options.cacheDir, setDir);
   const labelsPath = join(dir, 'labels.json');
   if (!options.regenerate && existsSync(labelsPath)) {
     const labels = JSON.parse(await readFile(labelsPath, 'utf8')) as Record<string, SyntheticLabel>;
     return Object.entries(labels).map(([file, label]) => ({
       path: join(dir, file),
-      file: `${variant.dir}/${file}`,
+      file: `${setDir}/${file}`,
       expectedName: label.name,
       expectedId: label.id,
       tags: label.tags,
@@ -128,14 +159,12 @@ export async function syntheticFixtures(options: {
     }));
   }
 
-  const bulk = latestBulkFile();
-  if (!bulk) throw new Error('No Scryfall bulk file in .cache/bulk. Run npm run index:build first.');
   options.log('Choosing eval cards…');
-  const selected = variant.phone ? await selectPhoneCards(bulk) : (await selectEvalCards(bulk)).map((card) => ({ ...card, foil: false }));
-  const cards = selected
+  const cards = (await evalCardsFor(game, variant.phone === true))
     .filter((card) => !variant.strata || variant.strata.includes(card.stratum))
-    .map((card) => ({ ...card, image: card.image.replace('/normal/', `/${variant.size}/`) }));
-  const imageDir = join(options.cacheDir, variant.imageDir);
+    // Scryfall serves each size at its own path; TCGdex's one JPEG (600×825) serves every set.
+    .map((card) => (game === 'mtg' ? { ...card, image: card.image.replace('/normal/', `/${variant.size}/`) } : card));
+  const imageDir = join(options.cacheDir, game === 'mtg' ? variant.imageDir : 'tcgdex');
   await fetchImages(cards, imageDir, options.log);
 
   // One scene per card in the standard sets; plain, tilted and dim in the phone sets.
@@ -149,7 +178,7 @@ export async function syntheticFixtures(options: {
   options.log(`Rendering ${jobs.length} synthetic photos…`);
   const labels: Record<string, SyntheticLabel> = {};
   for (const [index, { card, file, seed, scene }] of jobs.entries()) {
-    const source = await readImage(cachedImagePath(imageDir, card.id));
+    const source = trueShape(await readImage(cachedImagePath(imageDir, card.id)), game);
     // The same seed in every variant of a set, so each card gets the same scene, only sharper.
     const rng = createRng(seedFrom(seed));
     const aspect = source.width / source.height;
