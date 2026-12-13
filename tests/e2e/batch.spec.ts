@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 test.beforeEach(async ({ page }) => {
   // Thumbnails come from Scryfall's CDN. These tests shouldn't depend on it, or hit it.
   await page.route('https://cards.scryfall.io/**', (route) => route.abort());
+  await page.route('https://assets.tcgdex.net/**', (route) => route.abort());
   await page.goto('./');
   // The app opens on Scan; adding by name is under Search.
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Search' }).click();
@@ -43,6 +44,19 @@ async function openBatch(page: Page) {
 /** New batch, its settings, merge and backup open in a sheet from the ⋯ button. */
 async function openOptions(page: Page) {
   if ((await page.getByRole('dialog', { name: 'Batch options' }).count()) === 0) await page.getByRole('button', { name: 'Batch options' }).click();
+}
+
+/** A new batch, of the game named, from the New batch sheet. */
+async function newBatch(page: Page, game: RegExp = /^Magic: The Gathering/) {
+  await openOptions(page);
+  await page.getByRole('button', { name: 'New batch' }).click();
+  const sheet = page.getByRole('dialog', { name: 'New batch' });
+  // The radios are hidden behind their tiles, so the tile is what's tapped.
+  const radio = sheet.getByRole('radio', { name: game });
+  await sheet.locator('label').filter({ has: page.getByRole('radio', { name: game }) }).click();
+  await expect(radio).toBeChecked();
+  await sheet.getByRole('button', { name: 'Create batch' }).click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
 }
 
 async function openSettings(page: Page) {
@@ -247,8 +261,7 @@ test('applies the batch defaults to new cards', async ({ page }) => {
 test('keeps batches after a reload, and keeps them separate', async ({ page }) => {
   await add(page, 'sol ring', 'Sol Ring', 'Add CMM 410 Nonfoil');
   await openBatch(page);
-  await openOptions(page);
-  await page.getByRole('button', { name: 'New batch' }).click();
+  await newBatch(page);
   await expect(page.getByText('This batch is empty.')).toBeVisible();
 
   await page.reload();
@@ -336,8 +349,7 @@ test('changes the printing of a card in the batch', async ({ page }) => {
 test('merges one batch into another', async ({ page }) => {
   await add(page, 'sol ring', 'Sol Ring', 'Add CMM 410 Nonfoil');
   await openBatch(page);
-  await openOptions(page);
-  await page.getByRole('button', { name: 'New batch' }).click();
+  await newBatch(page);
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Search' }).click();
   await add(page, 'sol ring', 'Sol Ring', 'Add CMM 410 Nonfoil');
   await add(page, 'lightning bolt', 'Lightning Bolt', 'Add M11 149 Nonfoil');
@@ -390,4 +402,42 @@ test('refuses a file that is not a backup', async ({ page }) => {
   await page.getByText('Merge, back up, restore').click();
   await page.getByLabel('Restore from backup').setInputFiles({ name: 'list.json', mimeType: 'application/json', buffer: Buffer.from('{"cards":[]}') });
   await expect(page.getByRole('alert')).toContainText("This file isn't a Manifest backup.");
+});
+
+test('keeps a Pokémon batch apart: its own cards, finishes and exports', async ({ page }) => {
+  await add(page, 'sol ring', 'Sol Ring', 'Add CMM 410 Nonfoil');
+  await openBatch(page);
+  await newBatch(page, /^Pokémon/);
+  await expect(page.getByText(/^Pokémon · Any set · Normal · EN · NM$/)).toBeVisible();
+  await expect(page.getByText('reverse holos', { exact: true })).toBeVisible();
+
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Search' }).click();
+  await expect(page.getByText(/^Card data from TCGdex/)).toBeVisible();
+  // Magic's cards aren't in a Pokémon batch's search.
+  const input = page.getByRole('combobox', { name: 'Card name' });
+  await input.fill('sol ring');
+  await expect(page.getByRole('option', { name: 'Sol Ring', exact: true })).toHaveCount(0);
+
+  await add(page, 'gardev', 'Gardevoir ex', 'Add SVI 086 Holo');
+  await add(page, 'arven', 'Arven', 'Add reverse holo SVI 166');
+  await add(page, 'arven', 'Arven', 'Add SVI 166 Normal');
+  await add(page, 'basic psychic', 'Basic Psychic Energy', 'Add SVE 5 Normal');
+  // Japanese and Korean cards are found by their own names.
+  await input.fill('ピカチュウ');
+  await expect(page.getByRole('option', { name: 'ピカチュウ', exact: true })).toBeVisible();
+
+  await openBatch(page);
+  await expect(page.getByTestId('batch-total')).toHaveText('4 cards');
+  const preview = await exportAs(page, /^Pokémon TCG Live/);
+  await expect(preview).toHaveText(
+    ['Pokémon: 1', '1 Gardevoir ex SVI 86', '', 'Trainer: 2', '2 Arven SVI 166', '', 'Energy: 1', '1 Basic Psychic Energy SVE 5', '', 'Total Cards: 4'].join('\n'),
+  );
+  const csv = await exportAs(page, /^CSV/);
+  await expect(csv).toContainText('1,Arven,SVI,Scarlet & Violet,166,Reverse holo,English,NM,Trainer,Uncommon');
+
+  // Batches of different games don't merge.
+  await closeSheet(page);
+  await openOptions(page);
+  await page.getByText('Merge, back up, restore').click();
+  await expect(page.getByRole('combobox', { name: 'Merge another batch into this one' })).toHaveCount(0);
 });

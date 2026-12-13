@@ -10,14 +10,14 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { Printing } from '../app/src/games/types';
 import { FINGERPRINT_BYTES, FINGERPRINT_VERSION, fingerprintCardImage, type FingerprintRegions } from '../app/src/recognize/fingerprint';
-import { CardImageStore, imageVersion, scryfallImageFetcher, smallImageUrl } from './cardImages';
+import { CardImageStore, scryfallImages, type IndexImageSource } from './cardImages';
 import { decodeJpeg } from './jpeg';
 
 export type FingerprintMode = 'fetch' | 'cache-only' | 'none';
 
 interface CacheFile {
   version: number;
-  /** Printing id → [image version, fingerprint as hex]. An empty fingerprint means Scryfall had no image. */
+  /** Printing id → [image version, fingerprint as hex]. An empty fingerprint means the host had no image. */
   entries: Record<string, [string, string]>;
 }
 
@@ -40,6 +40,8 @@ async function writeCache(path: string, cache: CacheFile): Promise<void> {
 export interface FingerprintOptions {
   mode: Exclude<FingerprintMode, 'none'>;
   regions: FingerprintRegions;
+  /** Where the game's pictures come from; Scryfall's when not given. */
+  images?: IndexImageSource;
   cacheFile: string;
   /** Keep downloaded images here between builds; null keeps none. */
   imageDir: string | null;
@@ -57,12 +59,14 @@ export interface FingerprintResult {
 export async function buildFingerprints(printings: readonly Printing[], options: FingerprintOptions): Promise<FingerprintResult> {
   const log = options.log ?? (() => {});
   const cache = await readCache(options.cacheFile);
+  const images = options.images ?? scryfallImages;
+  const versionOf = (image: string) => images.version(images.url(image));
   const fingerprints = new Map<string, Uint8Array>();
   const todo: Printing[] = [];
   for (const printing of printings) {
     if (!printing.image) continue;
     const cached = cache.entries[printing.id];
-    if (cached && cached[0] === imageVersion(smallImageUrl(printing.image))) {
+    if (cached && cached[0] === versionOf(printing.image)) {
       if (cached[1]) fingerprints.set(printing.id, fromHex(cached[1]));
     } else {
       todo.push(printing);
@@ -71,7 +75,7 @@ export async function buildFingerprints(printings: readonly Printing[], options:
 
   let downloaded = 0;
   let failed = 0;
-  const store = new CardImageStore(scryfallImageFetcher(), options.imageDir);
+  const store = new CardImageStore(images.fetcher(), options.imageDir, images);
   // A cache-only build never downloads, but still uses images already on disk.
   const work = options.mode === 'fetch' ? todo : todo.filter((printing) => store.has(printing.id, printing.image!));
   if (work.length > 0) {
@@ -83,7 +87,7 @@ export async function buildFingerprints(printings: readonly Printing[], options:
     await Promise.all(
       Array.from({ length: 6 }, async () => {
         for (let printing = queue.shift(); printing; printing = queue.shift()) {
-          const version = imageVersion(smallImageUrl(printing.image!));
+          const version = versionOf(printing.image!);
           try {
             const bytes = await store.get(printing.id, printing.image!);
             if (bytes) {

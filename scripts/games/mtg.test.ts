@@ -127,7 +127,7 @@ describe('build from the Scryfall sample', () => {
 
   async function build(dir: string) {
     const data = await mtgIndexBuilder.buildIndex({ sourceFile: SAMPLE, cacheDir: dir });
-    return { data, index: await writeGameIndex('mtg', data, mtgIndexBuilder.shardCount, dir) };
+    return { data, index: await writeGameIndex('mtg', data, mtgIndexBuilder, dir) };
   }
 
   it('puts every printing in the shard the app will look in', async () => {
@@ -164,7 +164,7 @@ describe('build from the Scryfall sample', () => {
     const printing = toPrinting(card('Sol Ring'))!;
     const huge = { ...printing, setName: 'x'.repeat(21 * 1024 * 1024) };
     await expect(
-      writeGameIndex('mtg', { source: { name: 't', updatedAt: 't' }, printings: [huge], names: { names: [], faces: {} } }, 1, outDir),
+      writeGameIndex('mtg', { source: { name: 't', updatedAt: 't' }, printings: [huge], names: { names: [], faces: {} } }, { shardCount: 1, collectorsSince: '2014-07-01' }, outDir),
     ).rejects.toThrow(/over the .* byte limit/);
   });
 
@@ -173,7 +173,7 @@ describe('build from the Scryfall sample', () => {
     const data = await mtgIndexBuilder.buildIndex({ sourceFile: SAMPLE, cacheDir: outDir });
     const byId = new Map(data.printings.map((printing, i) => [printing.id, new Uint8Array(16).fill(i + 1)]));
     byId.delete(data.printings[0]!.id); // A printing without an image.
-    const index = await writeGameIndex('mtg', data, mtgIndexBuilder.shardCount, outDir, {
+    const index = await writeGameIndex('mtg', data, mtgIndexBuilder, outDir, {
       version: 1,
       rowBytes: 16,
       imageSize: 'small',

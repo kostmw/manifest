@@ -5,6 +5,7 @@ import { createInterface } from 'node:readline';
 import type { Readable as ReadableType } from 'node:stream';
 import { createGunzip } from 'node:zlib';
 import type { NameDictionary, Printing } from '../../app/src/games/types';
+import { scryfallImages } from '../cardImages';
 import { downloadToFile, fetchJson } from '../download';
 import type { BuildOptions, BuiltGameData, GameIndexBuilder } from './types';
 
@@ -193,5 +194,8 @@ export const mtgIndexBuilder: GameIndexBuilder = {
   // reads the count from the manifest (one fingerprint shard per printings shard), so any count works
   // with any version of it; file names stay printings.mtg.<n>.json, n unpadded past 99.
   shardCount: 256,
+  // Cards from before Magic 2015 print no set code.
+  collectorsSince: '2014-07-01',
+  images: scryfallImages,
   buildIndex,
 };

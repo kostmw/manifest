@@ -1,0 +1,142 @@
+{
+  "fetchedAt": "2026-12-12T00:00:00.000Z",
+  "languages": {
+    "en": {
+      "sets": [
+        {
+          "id": "A1",
+          "name": "Genetic Apex",
+          "serie": { "id": "tcgp", "name": "Pokémon TCG Pocket" },
+          "releaseDate": "2024-10-30",
+          "cardCount": { "total": 286, "official": 226 },
+          "cards": [
+            { "id": "A1-001", "localId": "001", "name": "Bulbasaur", "image": "https://assets.tcgdex.net/en/tcgp/A1/001" }
+          ]
+        },
+        {
+          "id": "swsh3",
+          "name": "Darkness Ablaze",
+          "serie": { "id": "swsh", "name": "Sword & Shield" },
+          "tcgOnline": "DAA",
+          "releaseDate": "2020-08-14",
+          "cardCount": { "total": 201, "official": 189 },
+          "cards": [
+            { "id": "swsh3-136", "localId": "136", "name": "Furret", "image": "https://assets.tcgdex.net/en/swsh/swsh3/136" },
+            { "id": "swsh3-20", "localId": "20", "name": "Charizard VMAX", "image": "https://assets.tcgdex.net/en/swsh/swsh3/20" }
+          ]
+        },
+        {
+          "id": "swsh12.5gg",
+          "name": "Crown Zenith Galarian Gallery",
+          "serie": { "id": "swsh", "name": "Sword & Shield" },
+          "tcgOnline": "CRZ",
+          "releaseDate": "2023-01-20",
+          "cardCount": { "total": 70, "official": 70 },
+          "cards": [
+            { "id": "swsh12.5gg-GG44", "localId": "GG44", "name": "Mewtwo VSTAR", "image": "https://assets.tcgdex.net/en/swsh/swsh12.5gg/GG44" }
+          ]
+        },
+        {
+          "id": "sv01",
+          "name": "Scarlet & Violet",
+          "serie": { "id": "sv", "name": "Scarlet & Violet" },
+          "tcgOnline": "SVI",
+          "releaseDate": "2023-03-31",
+          "cardCount": { "total": 258, "official": 198 },
+          "cards": [
+            { "id": "sv01-086", "localId": "086", "name": "Gardevoir ex", "image": "https://assets.tcgdex.net/en/sv/sv01/086" },
+            { "id": "sv01-166", "localId": "166", "name": "Arven", "image": "https://assets.tcgdex.net/en/sv/sv01/166" },
+            { "id": "sv01-245", "localId": "245", "name": "Gardevoir ex" }
+          ]
+        },
+        {
+          "id": "sv02",
+          "name": "Paldea Evolved",
+          "serie": { "id": "sv", "name": "Scarlet & Violet" },
+          "tcgOnline": "PAL",
+          "releaseDate": "2023-06-09",
+          "cardCount": { "total": 279, "official": 193 },
+          "cards": [
+            { "id": "sv02-185", "localId": "185", "name": "Iono", "image": "https://assets.tcgdex.net/en/sv/sv02/185" }
+          ]
+        },
+        {
+          "id": "sve",
+          "name": "Scarlet & Violet Energies",
+          "serie": { "id": "sv", "name": "Scarlet & Violet" },
+          "tcgOnline": "SVE",
+          "releaseDate": "2023-03-31",
+          "cardCount": { "total": 8, "official": 8 },
+          "variants": { "normal": true, "reverse": false, "holo": false },
+          "cards": [
+            { "id": "sve-5", "localId": "5", "name": "Basic Psychic Energy", "image": "https://assets.tcgdex.net/en/sv/sve/5" }
+          ]
+        },
+        {
+          "id": "base1",
+          "name": "Base Set",
+          "serie": { "id": "base", "name": "Base" },
+          "releaseDate": "1999-01-09",
+          "cardCount": { "total": 102, "official": 102 },
+          "cards": [
+            { "id": "base1-58", "localId": "58", "name": "Pikachu", "image": "https://assets.tcgdex.net/en/base/base1/58" }
+          ]
+        }
+      ],
+      "categories": {
+        "Energy": ["sve-5"],
+        "Pokemon": ["base1-58", "swsh12.5gg-GG44", "swsh3-136", "swsh3-20", "sv01-086", "sv01-245"],
+        "Trainer": ["sv01-166", "sv02-185"]
+      },
+      "variants": {
+        "firstEdition": ["base1-58"],
+        "holo": ["swsh12.5gg-GG44", "swsh3-20", "sv01-086", "sv01-245"],
+        "normal": ["base1-58", "swsh3-136", "sv01-166", "sv02-185"],
+        "reverse": ["swsh3-136", "sv01-166", "sv02-185"]
+      },
+      "rarities": {
+        "Common": ["base1-58", "sve-5"],
+        "Double rare": ["sv01-086"],
+        "Rare": ["swsh3-20"],
+        "Special illustration rare": ["sv01-245"],
+        "Ultra Rare": ["sv02-185", "swsh12.5gg-GG44"],
+        "Uncommon": ["swsh3-136", "sv01-166"]
+      }
+    },
+    "ja": {
+      "sets": [
+        {
+          "id": "SV1S",
+          "name": "スカーレットex",
+          "serie": { "id": "SV", "name": "スカーレット&バイオレット" },
+          "releaseDate": "2023-01-20",
+          "cardCount": { "total": 108, "official": 78 },
+          "cards": [
+            { "id": "SV1S-020", "localId": "020", "name": "ピカチュウ", "image": "https://assets.tcgdex.net/ja/SV/SV1S/020" },
+            { "id": "SV1S-071", "localId": "071", "name": "ペパー", "image": "https://assets.tcgdex.net/ja/SV/SV1S/071" }
+          ]
+        }
+      ],
+      "categories": { "トレーナーズ": ["SV1S-071"], "ポケモン": ["SV1S-020"] },
+      "variants": { "normal": ["SV1S-020", "SV1S-071"] },
+      "rarities": { "C": ["SV1S-020"], "U": ["SV1S-071"] }
+    },
+    "ko": {
+      "sets": [
+        {
+          "id": "SV1S",
+          "name": "스칼렛ex",
+          "serie": { "id": "SV", "name": "스칼렛&바이올렛" },
+          "releaseDate": "2023-04-28",
+          "cardCount": { "total": 108, "official": 78 },
+          "cards": [
+            { "id": "SV1S-020", "localId": "020", "name": "피카츄", "image": "https://assets.tcgdex.net/ko/SV/SV1S/020" }
+          ]
+        }
+      ],
+      "categories": { "포켓몬": ["SV1S-020"] },
+      "variants": { "normal": ["SV1S-020"] },
+      "rarities": { "C": ["SV1S-020"] }
+    }
+  }
+}

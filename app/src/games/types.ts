@@ -1,6 +1,6 @@
 /** Shared by the app and the offline index builders, so it must stay free of browser and Node APIs. */
 
-export type GameId = 'mtg';
+export type GameId = 'mtg' | 'pokemon';
 
 /** One printing as stored in the index. Game-specific fields live in `attrs`, read only by that game's adapter. */
 export interface Printing {
