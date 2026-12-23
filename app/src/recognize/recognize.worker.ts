@@ -149,6 +149,8 @@ let game: GameId | null = null;
 let ocr: OcrEngine | null = null;
 /** The batch's set lock; empty for any set. */
 let lockSets: string[] = [];
+/** The batch's language: which printing a scan is, for games that index one per language. */
+let language: string | undefined;
 let live = new LiveScanner();
 /** Live mode's copy-on-top setting, kept for a new LiveScanner. */
 let countCopies = false;
@@ -217,7 +219,7 @@ function ready(gameId: GameId | null = game) {
     regions: adapter.regions,
     names: index.names,
     ocr,
-    printings: { game: adapter, catalog: index.catalog, collectors: index.collectors, lockSets },
+    printings: { game: adapter, catalog: index.catalog, collectors: index.collectors, lockSets, language },
   };
 }
 
@@ -440,6 +442,11 @@ const api = {
     lockSets = [...sets];
   },
 
+  /** The batch's language, for every read from now on (games with a printing per language use it). */
+  setLanguage(lang: string): void {
+    language = lang || undefined;
+  },
+
   /**
    * A still photo: always read, since it can't be retaken the way a live
    * frame can. A photo of several cards (a binder page, a spread) gives every
@@ -488,7 +495,7 @@ const api = {
    * come with each file: the import outlives the Scan tab that sends the live
    * lock, and the Scan tab may move on to another game's batch meanwhile.
    */
-  async importFile(file: Blob, options: { game: GameId; lockSets: string[] }): Promise<FileRead> {
+  async importFile(file: Blob, options: { game: GameId; lockSets: string[]; language?: string }): Promise<FileRead> {
     await prepare(options.game);
     const started = performance.now();
     const context = ready(options.game);
@@ -503,7 +510,7 @@ const api = {
     const copied = performance.now();
     const read = await recognizeCards(frame, {
       ...context,
-      printings: { ...context.printings, lockSets: [...options.lockSets] },
+      printings: { ...context.printings, lockSets: [...options.lockSets], language: options.language },
       readDespiteQuality: true,
       keepImages: true,
       centerFallback: true,
@@ -528,7 +535,8 @@ const api = {
     if (speedTesting) throw new Error('A speed test is already running');
     await prepare(gameId);
     const base = ready(gameId);
-    const context = { ...base, printings: { ...base.printings, lockSets: [] } };
+    // The speed cards are English printings, read as a batch with no lock would read them.
+    const context = { ...base, printings: { ...base.printings, lockSets: [], language: undefined } };
     const regions = context.regions;
     const cards = getGame(gameId).speedCards ?? [];
     speedTesting = true;

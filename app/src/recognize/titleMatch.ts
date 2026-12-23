@@ -297,6 +297,10 @@ export function matchTitle(index: NameIndex, rawText: string, limit = 5): TitleM
   );
   const confidence = matchConfidence(ranked);
   const whole = new Set(ranked.filter((candidate) => !candidate.cut).slice(0, limit));
+  // Every name that reads exactly as the best one, however many (a Pokémon and its "ex", "V",
+  // "VMAX"… as faces): which of them it is, only the artwork can say.
+  const top = ranked[0];
+  for (const candidate of ranked) if (top && !candidate.cut && candidate.key === top.key && candidate.similarity === top.similarity) whole.add(candidate);
   const cut = new Set(ranked.slice(0, limit).filter((candidate) => candidate.cut).slice(0, CUT_EXTRA));
   const candidates = ranked
     .filter((candidate) => whole.has(candidate) || cut.has(candidate))

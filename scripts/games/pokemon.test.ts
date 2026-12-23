@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { CollectorIndex } from '../../app/src/games/collectorIndex';
 import type { IndexManifest, Printing } from '../../app/src/games/types';
 import { writeGameIndex, writeManifest } from '../writeIndex';
-import { categoryOf, pokemonIndexBuilder, readSnapshot, setCode, tcgdexImages, toPrintings, variantLists } from './pokemon';
+import { buildNameDictionary, categoryOf, pokemonIndexBuilder, readSnapshot, setCode, tcgdexImages, toPrintings, variantLists, withoutLogo } from './pokemon';
 
 const SAMPLE = 'tests/fixtures/tcgdex-sample.json';
 
@@ -95,6 +95,35 @@ describe('variantLists', () => {
         null,
       ]),
     ).toEqual({ firstEdition: ['base1-58'], holo: ['swsh3-20'], normal: ['base1-58', 'swsh3-136'], reverse: ['swsh3-136'] });
+  });
+});
+
+describe('withoutLogo', () => {
+  it('takes off the marks printed as a logo after the name', () => {
+    expect(withoutLogo('Dudunsparce ex')).toBe('Dudunsparce');
+    expect(withoutLogo('Charizard VMAX')).toBe('Charizard');
+    expect(withoutLogo('Mewtwo-EX')).toBe('Mewtwo');
+    expect(withoutLogo('Pikachu & Zekrom-GX')).toBe('Pikachu & Zekrom');
+    expect(withoutLogo('Gengar LV.X')).toBe('Gengar');
+    expect(withoutLogo('Flygon ex δ')).toBe('Flygon');
+  });
+
+  it('leaves other names alone', () => {
+    expect(withoutLogo('Furret')).toBeNull();
+    expect(withoutLogo('Basic Psychic Energy')).toBeNull();
+    expect(withoutLogo("Professor's Research")).toBeNull();
+    // Too little left to read.
+    expect(withoutLogo('Mew ex')).toBe('Mew');
+    expect(withoutLogo('Ho ex')).toBeNull();
+  });
+});
+
+describe('buildNameDictionary', () => {
+  it('makes each name without its logo a face of it', () => {
+    expect(buildNameDictionary([{ name: 'Dudunsparce ex' }, { name: 'Dudunsparce' }, { name: 'Dudunsparce ex' }, { name: 'Dudunsparce V' }])).toEqual({
+      names: ['Dudunsparce', 'Dudunsparce V', 'Dudunsparce ex'],
+      faces: { Dudunsparce: ['Dudunsparce V', 'Dudunsparce ex'] },
+    });
   });
 });
 

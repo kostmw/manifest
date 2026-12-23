@@ -90,7 +90,7 @@ export async function loadedRecognizer(game: GameId): Promise<Remote<RecognizeWo
 }
 
 /** Loads the name list and OCR engine into the shared recognition worker (see sharedWorker). */
-export function useRecognizer(game: GameId, lockSets: readonly string[] = [], countCopies = false) {
+export function useRecognizer(game: GameId, lockSets: readonly string[] = [], countCopies = false, language = '') {
   const [status, setStatus] = useState<RecognizerStatus>('loading');
   const [attempt, setAttempt] = useState(0);
   const remoteRef = useRef<Remote<RecognizeWorker> | null>(null);
@@ -148,6 +148,11 @@ export function useRecognizer(game: GameId, lockSets: readonly string[] = [], co
   useEffect(() => {
     if (status === 'ready') void remoteRef.current?.setLock(lockKey ? lockKey.split(',') : []);
   }, [status, lockKey]);
+
+  // The batch's language, also sent again whenever the worker (re)starts.
+  useEffect(() => {
+    if (status === 'ready') void remoteRef.current?.setLanguage(language);
+  }, [status, language]);
 
   // Counting copies put on top, also sent again whenever the worker (re)starts.
   useEffect(() => {

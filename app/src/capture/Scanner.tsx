@@ -264,7 +264,7 @@ export function Scanner({
   onOpenReview: (reviewId?: string) => void;
 }) {
   const [copies, setCopies] = useState(() => countCopiesEnabled());
-  const recognizer = useRecognizer(batch?.game ?? DEFAULT_GAME, batch?.settings.lockSets ?? [], copies);
+  const recognizer = useRecognizer(batch?.game ?? DEFAULT_GAME, batch?.settings.lockSets ?? [], copies, batch?.settings.defaultLang ?? '');
   const { cameraChanged } = recognizer;
   // The camera re-exposes when the flashlight switches: live mode holds the card in view meanwhile.
   const camera = useCamera(
