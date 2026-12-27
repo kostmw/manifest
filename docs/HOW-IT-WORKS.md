@@ -1,0 +1,98 @@
+# How it works
+
+A tour for someone who hasn't seen the code, or has forgotten it. The full specification, with the measurements behind each choice, is in [CLAUDE.md](../CLAUDE.md).
+
+## The big picture
+
+```mermaid
+flowchart LR
+  subgraph github [GitHub Actions, every night]
+    S[Scryfall, TCGdex] --> B[build-index.yml<br>names, printings, fingerprints]
+    B --> D[deploy.yml<br>tests, builds the site]
+  end
+  D --> P[GitHub Pages<br>app + card data]
+  subgraph device [The user's browser]
+    P --> C[Card data, kept offline]
+    CAM[Camera or photos] --> W[Recognition worker]
+    C --> W
+    W -->|sure| BA[Batch]
+    W -->|unsure| R[Review queue]
+    R --> BA
+    BA --> E[Lists: txt, md, csv]
+  end
+```
+
+There is no server. GitHub builds the card data and publishes a static site, and everything else happens on the user's device.
+
+## From picture to card
+
+The same code runs in the browser's worker and in the tests, starting at `recognizeFrame` in `app/src/recognize/pipeline.ts`.
+
+1. **Find the card** (`vision/detect.ts`): edges, then a four-cornered outline with a card's shape. Photos may hold several cards (`vision/multiCard.ts`).
+2. **Straighten it** (`vision/rectify.ts`) to 488×680 pixels, and **check it** (`vision/quality.ts`): blur, glare, light, size. Live mode waits for a good frame and says what to change.
+3. **Read the name** (`recognize/titleCrop.ts`, `titleMatch.ts`): cut out the title line, read it with Tesseract, and match it against every card name, allowing for misread letters.
+4. **Find the printing** (`recognize/identify.ts`) by combining three things:
+   - the name;
+   - the **collector line** in the corner (set code and number);
+   - a **visual fingerprint**: 128 bits that describe the artwork, compared with the fingerprint of every printing.
+5. **Decide:** at 0.9 confidence or more in the exact printing it is added. Anything less waits in Review with up to five candidates. Nothing is dropped.
+
+Live mode adds one more job: counting each card once (`recognize/liveSession.ts`, `liveScanner.ts`). It remembers what the last card looks like, and counts a new one when the picture changes or the card has clearly been taken away. Most of its rules come from real phone tests with a flashlight and foils.
+
+## Where things are
+
+| Folder | What's in it |
+|---|---|
+| `app/src/capture/` | The Scan tab: camera, photo import, scanner settings |
+| `app/src/vision/` | Finding and straightening cards. Plain TypeScript, no libraries |
+| `app/src/recognize/` | Reading and matching, live counting, and the worker that runs it all |
+| `app/src/games/` | One folder per game (its adapter), and the card data client |
+| `app/src/review/` | The Review tab |
+| `app/src/session/` | Batches, reviews, backups and the debug log, in IndexedDB |
+| `app/src/search/` | Search by name |
+| `app/src/export/` | List formats shared by the games |
+| `app/src/ui/` | Shared interface parts, offline status, updates |
+| `scripts/` | Builds the card data (Node, never shipped to the browser) |
+| `tests/e2e/` | Browser tests, including a fake camera that plays a video of fake cards |
+| `tests/eval/` | Accuracy tests, live replay of debug logs |
+
+## The card data
+
+`npm run index:build` writes these to `data/`, for each game. Sizes are from the build of 2026-12-27.
+
+| File | Holds | Magic | Pokémon |
+|---|---|---|---|
+| `names` | Every card name | 38,090 names, 1.2 MB | 8,550 names, 0.2 MB |
+| `printings` (256 or 64 parts) | Every printing | 111,153, 45.7 MB | 35,039, 11.1 MB |
+| `hashes` (same parts) | Fingerprints | 110,991, 1.8 MB | 23,814, 0.6 MB |
+| `collectors` | Set and number to name | 0.9 MB | 0.4 MB |
+| `sets` | Set names and dates | small | small |
+| `manifest.json` | Every file's size and checksum | shared | shared |
+
+All of Magic is about 10 MB to download once compressed. A device keeps only the games it has batches for, checks for a new build a few times a day, downloads only the files that changed, and switches to the new build once all of it has arrived (`games/indexBuilds.ts`).
+
+## What is stored on the device
+
+- **IndexedDB `manifest`** (`session/db.ts`): batches, cards, reviews with their pictures, import progress, the debug log.
+- **Cache Storage**: card data (`manifest-index-v1`), and the app and text reader (the service worker's precache).
+- **localStorage**: small settings, such as the last tab and the sound.
+
+A Home Screen app on an iPhone has its own storage, separate from Safari's.
+
+## Adding a game
+
+Everything specific to a game sits behind one interface, `GameAdapter` in `app/src/games/adapter.ts`. Pokémon is the example to copy.
+
+1. Add the game's id to `GameId` in `games/types.ts`. The type checker then lists the places that need it.
+2. Write the index builder in `scripts/games/<game>.ts` and add it to `scripts/build-index.ts`. Respect the source's rate limits and picture rules.
+3. Write the adapter in `app/src/games/<game>/`: where the title, collector line and artwork are on the card, how to parse the collector line, finishes, languages and exports. Register it in `games/registry.ts`.
+4. Give it a mark in `session/NewBatch.tsx`, and its known limits in the Help sheet (`ui/HelpSheet.tsx`).
+5. Add an eval set to `tests/eval/`, as `pokemonCards.ts` does, and tune against it. Then check that the other games' results haven't changed.
+6. Try it with real cards.
+
+## Rules worth remembering
+
+- **Measure recognition changes.** Any change to recognition needs eval numbers from before and after, and no set may gain a wrong auto-add.
+- **Never commit card pictures.** They belong to their publishers, and only fingerprints go into the data.
+- **Keep every file under 20 MB.** The build fails otherwise.
+- **Never change `games/shard.ts`'s hash** without raising the manifest's schema version. The app and the builder have to agree on it.
