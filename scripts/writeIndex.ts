@@ -8,7 +8,7 @@ import { hashShardFile, printingShardFile, printingShardIndex } from '../app/src
 import { MAX_ASSET_BYTES, type GameId, type GameIndex, type IndexFile, type IndexManifest } from '../app/src/games/types';
 import type { BuiltGameData } from './games/types';
 
-/** Visual fingerprints to publish with the index, keyed by printing id. */
+/** Visual fingerprints to publish with the index, keyed by printing id (by artwork id, when the game's data has artworks). */
 export interface FingerprintData {
   version: number;
   rowBytes: number;
@@ -31,6 +31,22 @@ async function writeIndexBytes(outDir: string, file: string, content: string | U
 }
 
 const writeIndexFile = (outDir: string, file: string, value: unknown) => writeIndexBytes(outDir, file, JSON.stringify(value));
+
+/**
+ * The hash rows of one shard. Row i is printing i's fingerprint; with
+ * artworks by name (GameIndex.artworksByName), the rows of a name's printings
+ * hold the name's artworks one after another instead, in the data's order.
+ */
+function hashRows(bucket: BuiltGameData['printings'], byId: FingerprintData['byId'], artworks: ReadonlyMap<string, string[]> | null): (Uint8Array | null)[] {
+  if (!artworks) return bucket.map((printing) => byId.get(printing.id) ?? null);
+  const used = new Map<string, number>();
+  return bucket.map(({ name }) => {
+    const nth = used.get(name) ?? 0;
+    used.set(name, nth + 1);
+    const id = artworks.get(name)?.[nth];
+    return id === undefined ? null : (byId.get(id) ?? null);
+  });
+}
 
 /**
  * Output is deterministic: the same data produces identical files and hashes,
@@ -73,6 +89,15 @@ export async function writeGameIndex(
 
   const sets = await writeIndexFile(outDir, `sets.${game}.json`, buildSetList(data.printings));
 
+  let artworks: Map<string, string[]> | null = null;
+  if (data.artworks) {
+    artworks = new Map();
+    for (const { id, name } of data.artworks) {
+      // One without a picture would waste a row.
+      if (fingerprints?.byId.has(id)) artworks.set(name, [...(artworks.get(name) ?? []), id]);
+    }
+  }
+
   // Row i of a hash shard is printing i of the printings shard written above.
   const hashes = fingerprints
     ? await Promise.all(
@@ -84,7 +109,7 @@ export async function writeGameIndex(
               version: fingerprints.version,
               rowBytes: fingerprints.rowBytes,
               printingsSha256: shards[shard]!.sha256,
-              rows: bucket.map((printing) => fingerprints.byId.get(printing.id) ?? null),
+              rows: hashRows(bucket, fingerprints.byId, artworks),
             }),
           ),
         ),
@@ -98,6 +123,7 @@ export async function writeGameIndex(
     shards,
     collectors,
     sets,
+    ...(data.artworks ? { artworksByName: true as const } : {}),
     ...(hashes && fingerprints
       ? { hashes, fingerprint: { version: fingerprints.version, rowBytes: fingerprints.rowBytes, imageSize: fingerprints.imageSize } }
       : {}),

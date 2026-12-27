@@ -1,7 +1,7 @@
 /**
  * Downloads card images for the eval set, politely: one request at a time,
  * at least 100 ms apart, honouring HTTP 429, and cached by printing id so a
- * card is only ever fetched once (Scryfall's images, or TCGdex's for Pokémon). Images go to .cache, never into git.
+ * card is only ever fetched once (Scryfall's images, TCGdex's for Pokémon, Yugipedia's scans for Yu-Gi-Oh!). Images go to .cache, never into git.
  */
 import { existsSync } from 'node:fs';
 import { mkdir, rename, writeFile } from 'node:fs/promises';
@@ -12,6 +12,8 @@ const HEADERS = {
   Accept: 'image/jpeg,image/*;q=0.8',
 };
 const MIN_GAP_MS = 100;
+/** Yugipedia allows one request a second, and gets a plain client name. */
+const YUGIPEDIA = { host: 'img.yugipedia.com', gapMs: 1100, headers: { ...HEADERS, 'User-Agent': 'CardScanEval/0.1' } };
 const MAX_ATTEMPTS = 4;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -32,11 +34,12 @@ export async function fetchImages(
   let last = 0;
   for (const [index, card] of missing.entries()) {
     for (let attempt = 1; ; attempt++) {
-      const wait = last + MIN_GAP_MS - Date.now();
+      const slow = new URL(card.image).host === YUGIPEDIA.host;
+      const wait = last + (slow ? YUGIPEDIA.gapMs : MIN_GAP_MS) - Date.now();
       if (wait > 0) await sleep(wait);
       last = Date.now();
 
-      const response = await fetch(card.image, { headers: HEADERS });
+      const response = await fetch(card.image, { headers: slow ? YUGIPEDIA.headers : HEADERS });
       if (response.status === 429 || response.status >= 500) {
         if (attempt >= MAX_ATTEMPTS) throw new Error(`Image ${card.id}: HTTP ${response.status}`);
         const retryAfter = Number(response.headers.get('Retry-After'));

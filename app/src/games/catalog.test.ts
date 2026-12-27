@@ -18,13 +18,14 @@ const shard: IndexFile = { file: 'printings.mtg.00.json', bytes: 0, sha256: '12'
 const hashes: IndexFile = { file: 'hashes.mtg.00.bin', bytes: 0, sha256: '34'.repeat(32) };
 const printings = [printing('Opt', 'a', '2010-01-01'), printing('Opt', 'b', '2020-01-01'), printing('Plains', 'c', '2000-01-01')];
 
-function source(options: { hashFor?: string; version?: number } = {}): IndexSource & { reads: number } {
+function source(options: { hashFor?: string; version?: number; artworksByName?: true } = {}): IndexSource & { reads: number } {
   const index: GameIndex = {
     source: { name: 't', updatedAt: 't' },
     counts: { names: 2, printings: 3 },
     names: { file: 'names.mtg.json', bytes: 0, sha256: '' },
     shards: [shard],
     hashes: [hashes],
+    ...(options.artworksByName ? { artworksByName: true as const } : {}),
     fingerprint: { version: options.version ?? 1, rowBytes: 16, imageSize: 'small' },
   };
   const bin = encodeHashShard({
@@ -52,6 +53,17 @@ describe('Catalog', () => {
     expect(found.map((entry) => entry.printing.id)).toEqual(['b', 'a']);
     expect(found[0]!.fingerprint).toBeNull(); // Row of zeros: no image.
     expect(found[1]!.fingerprint?.[0]).toBe(0x01010101);
+  });
+
+  it("compares every printing with all of its name's artworks, where the data doesn't say which it has", async () => {
+    const catalog = new Catalog(source({ artworksByName: true }), 1);
+    const found = await catalog.printings('Opt');
+    // The one row with an artwork, whichever printing's row it is.
+    expect(found.map((entry) => entry.fingerprint?.length)).toEqual([4, 4]);
+    // A global hit on that row stands for any of the name's printings: the one from the sets asked for.
+    expect((await catalog.printingAt(0, 0))?.printing.id).toBe('a');
+    expect((await catalog.printingAt(0, 0, new Set(['b'])))?.printing.id).toBe('b');
+    expect((await catalog.printingAt(0, 0, new Set(['c'])))?.printing.id).toBe('a');
   });
 
   it('reads each shard once', async () => {

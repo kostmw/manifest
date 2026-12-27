@@ -25,9 +25,9 @@ export function unreadableHint(advice: readonly string[]): string {
   return 'Try more light, or hold the phone flatter, straight above the card.';
 }
 
-/** "CMM 410". */
-export function printingCode(printing: { set: string; number: string }): string {
-  return `${printing.set.toUpperCase()} ${printing.number}`;
+/** "CMM 410", or the code as the card prints it ("LOB-EN001"). */
+export function printingCode(printing: Pick<Printing, 'set' | 'number' | 'code'>): string {
+  return printing.code ?? `${printing.set.toUpperCase()} ${printing.number}`;
 }
 
 /** The name to show for a printing: the one printed on it when that isn't its own (see Printing.printedName). */

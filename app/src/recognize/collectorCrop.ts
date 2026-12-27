@@ -9,6 +9,7 @@ import type { Box, GrayImage, RgbaImage } from '../vision/image';
 import { cropGray, toGray } from '../vision/image';
 import { warpQuad } from '../vision/rectify';
 import { boxCorners, type CardMapping } from './fingerprint';
+import { findLetterLine } from './letterLine';
 import { binarizeLine, pad, stretched, strokeProfile } from './titleCrop';
 
 export interface CollectorRegion {
@@ -31,6 +32,14 @@ export interface CollectorRegion {
    * is turned back into dark text on white before OCR.
    */
   reversedBoxes?: boolean;
+  /**
+   * How tall the line's capitals are, in card pixels, where it is one line of
+   * small print on a shaded strip between two rules (Yu-Gi-Oh!'s set code).
+   * The line is then found by its letters (letterLine.ts), not by the most ink.
+   */
+  capitalHeight?: number;
+  /** Other places the line is printed on some cards, read when the first gives no set and number. */
+  alternatives?: readonly Box[];
 }
 
 export interface CollectorLineCrop {
@@ -196,11 +205,22 @@ export function findTextLines(profile: Float32Array, height: number, max: number
   return chosen.sort((a, b) => a - b);
 }
 
+/** The one line of small print in the band, if it has letters. */
+function letterLines(band: GrayImage, region: CollectorRegion, capital: number): CollectorLineCrop[] {
+  const line = findLetterLine(band, capital);
+  if (!line) return [];
+  const { image, grey, top } = line;
+  // The grey reads more often (149 of 171 clean scans' numbers against 137 of 185), so it goes first.
+  const box = { x: region.search.x, y: region.search.y + top / SCALE, width: region.search.width, height: image.height / SCALE };
+  return [{ image: pad(grey, PADDING), alternative: pad(image, PADDING), box }];
+}
+
 export function cropCollectorLines(frame: RgbaImage, mapping: CardMapping, region: CollectorRegion): CollectorLineCrop[] {
   const { search } = region;
   const width = Math.round(search.width * SCALE);
   const height = Math.round(search.height * SCALE);
   const band = toGray(warpQuad(frame, boxCorners(mapping, search), { width, height }));
+  if (region.capitalHeight) return letterLines(band, region, region.capitalHeight * SCALE);
   const lineHeight = Math.round(region.lineHeight * SCALE);
   // The collector line is the bottom of the band: anything found above its rows is the end of
   // the text box, so only the lowest lines are read.

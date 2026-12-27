@@ -8,10 +8,10 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import type { Printing } from '../app/src/games/types';
 import { FINGERPRINT_BYTES, FINGERPRINT_VERSION, fingerprintCardImage, type FingerprintRegions } from '../app/src/recognize/fingerprint';
 import { CardImageStore, scryfallImages, type IndexImageSource } from './cardImages';
 import { decodeJpeg } from './jpeg';
+import type { PictureStore } from './pictures';
 
 export type FingerprintMode = 'fetch' | 'cache-only' | 'none';
 
@@ -45,6 +45,8 @@ export interface FingerprintOptions {
   cacheFile: string;
   /** Keep downloaded images here between builds; null keeps none. */
   imageDir: string | null;
+  /** Also keep a small copy of each picture here, for the site to serve. */
+  pictures?: PictureStore;
   log?: (message: string) => void;
 }
 
@@ -55,19 +57,27 @@ export interface FingerprintResult {
   downloaded: number;
 }
 
-/** Fingerprints by printing id. Printings without an image get none. */
-export async function buildFingerprints(printings: readonly Printing[], options: FingerprintOptions): Promise<FingerprintResult> {
+/** What has a picture to fingerprint: a printing, or an artwork shared by a name's printings. */
+export interface Pictured {
+  id: string;
+  image?: string;
+}
+
+/** Fingerprints by id. Printings without an image get none. */
+export async function buildFingerprints(printings: readonly Pictured[], options: FingerprintOptions): Promise<FingerprintResult> {
   const log = options.log ?? (() => {});
   const cache = await readCache(options.cacheFile);
   const images = options.images ?? scryfallImages;
   const versionOf = (image: string) => images.version(images.url(image));
   const fingerprints = new Map<string, Uint8Array>();
-  const todo: Printing[] = [];
+  const todo: Pictured[] = [];
   for (const printing of printings) {
     if (!printing.image) continue;
     const cached = cache.entries[printing.id];
     if (cached && cached[0] === versionOf(printing.image)) {
       if (cached[1]) fingerprints.set(printing.id, fromHex(cached[1]));
+      // The site's copy got lost: both come from the same download, so make both again.
+      if (cached[1] && options.pictures && !options.pictures.has(printing.id)) todo.push(printing);
     } else {
       todo.push(printing);
     }
@@ -94,6 +104,7 @@ export async function buildFingerprints(printings: readonly Printing[], options:
               const fingerprint = fingerprintCardImage(decodeJpeg(bytes), options.regions);
               fingerprints.set(printing.id, fingerprint);
               cache.entries[printing.id] = [version, toHex(fingerprint)];
+              await options.pictures?.save(printing.id, bytes);
             } else {
               cache.entries[printing.id] = [version, ''];
             }

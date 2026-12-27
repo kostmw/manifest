@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { matchMtgCollector, mtgPrintingPrior, parseMtgCollectorLine, printedSetCodes, setCodeDistance } from './collector';
+import { matchMtgCollector, mtgPrintingPrior, parseMtgCollectorLine, printedSetCodes } from './collector';
+import { setCodeDistance } from '../setCodes';
 
 describe('parseMtgCollectorLine', () => {
   // Real Tesseract output on the eval's photos: spaces dropped, separators mangled.

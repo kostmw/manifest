@@ -50,6 +50,11 @@ jobs:
           restore-keys: |
             fingerprints-v1-
             fingerprints-mtg-v1-
+      - uses: actions/cache/restore@v6
+        with:
+          path: .cache/pictures
+          key: pictures-v1-${{ github.run_id }}
+          restore-keys: pictures-v1-
       - name: Get the latest card index
         env:
           GH_TOKEN: ${{ github.token }}

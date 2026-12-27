@@ -13,6 +13,7 @@
  *   npm run eval -- --lock true-set    # every card scanned into a batch locked to its own set (M4's set lock)
  *   npm run eval -- --lock other-set   # …or to a set it isn't from: nothing may be auto-accepted
  *   npm run eval -- --game pokemon     # Pokémon cards rendered from TCGdex's pictures (standard and phone sets)
+ *   npm run eval -- --game yugioh      # Yu-Gi-Oh! cards rendered from Yugipedia's scans of real ones (standard and phone sets)
  *   npm run eval -- --game pokemon --lang own  # …each scanned into a batch of its own language (Japanese in Japanese)
  */
 import { existsSync } from 'node:fs';
@@ -130,7 +131,7 @@ async function lockFor(fixture: Fixture): Promise<string[] | undefined> {
   if (values.lock === 'true-set') return [expected.set];
   const printings = await catalog.printings(fixture.expectedName);
   // A modern set it isn't in (basic lands are in nearly every set, hence the long list).
-  const others = gameId === 'mtg' ? ['neo', 'dmu', 'woe', 'mkm', 'lea'] : ['svi', 'pal', 'obf', 'mew', 'par'];
+  const others = { mtg: ['neo', 'dmu', 'woe', 'mkm', 'lea'], pokemon: ['svi', 'pal', 'obf', 'mew', 'par'], yugioh: ['rotd', 'blvo', 'mp22', 'ldk2', 'sbcb'] }[gameId];
   return [others.find((set) => !printings.some((entry) => entry.printing.set === set)) ?? 'zzz'];
 }
 
@@ -331,7 +332,9 @@ const notes = [
   printingSources
     ? 'Auto-accepts are judged on the exact printing. A card is in the gallery when its top printing is wrong.'
     : 'Names only (--names-only): printings were not identified, as in M2.',
-  `Synthetic photos are rendered from the same ${game.dataSource.name} pictures the index uses, so they are optimistic. Real scans are the ground truth.`,
+  gameId === 'yugioh'
+    ? "Synthetic photos are rendered from Yugipedia's scans of real cards, not from the pictures the index uses. Photos of real cards are the ground truth."
+    : `Synthetic photos are rendered from the same ${game.dataSource.name} pictures the index uses, so they are optimistic. Real scans are the ground truth.`,
   `Auto-accept threshold ${DEFAULT_DECISION.autoAccept}. OCR model: ${values['ocr-model']}. Latency is measured in Node on this machine, not on a phone.`,
   ...(values['detect-size'] ? [`Detection on a copy ${values['detect-size']} px on its long side (--detect-size).`] : []),
   ...(values.lock === 'true-set' ? ["Set lock (--lock true-set): each card was scanned into a batch locked to the card's own set."] : []),
