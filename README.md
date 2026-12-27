@@ -8,7 +8,7 @@
 |---|---|---|---|
 | Magic: The Gathering | ✅ | ✅ | ✅ eleven rounds, a twelfth started |
 | Pokémon (English, Japanese, a few Korean) | ✅ | ✅ | ☐ not yet, only generated photos |
-| Yu-Gi-Oh! | being built | being built | ☐ |
+| Yu-Gi-Oh! (English) | ✅ | ✅ | ☐ not yet, only generated photos |
 
 ## Coming back to this project?
 
@@ -29,7 +29,7 @@ Node's version is in `.nvmrc` (26).
 
 ```bash
 npm ci
-npm run index:build -- --fingerprints none   # card data without pictures' fingerprints: about two minutes
+npm run index:build -- --fingerprints none   # card data without pictures' fingerprints: a few minutes
 npm run dev
 ```
 
@@ -37,7 +37,7 @@ Without fingerprints the scanner reads cards by their text only. [Running it](do
 
 ## Data and credits
 
-Card data and pictures come from [Scryfall](https://scryfall.com) (Magic) and [TCGdex](https://tcgdex.dev) (Pokémon). Text is read with [Tesseract](https://github.com/tesseract-ocr/tesseract).
+Card data and pictures come from [Scryfall](https://scryfall.com) (Magic), [TCGdex](https://tcgdex.dev) (Pokémon) and [YGOPRODeck](https://ygoprodeck.com) (Yu-Gi-Oh!). Text is read with [Tesseract](https://github.com/tesseract-ocr/tesseract).
 
 Manifest is unofficial fan content. It is not affiliated with, endorsed by, or sponsored by Wizards of the Coast, The Pokémon Company, or Konami.
 

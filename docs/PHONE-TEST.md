@@ -81,4 +81,17 @@ Never done yet. Use a Pokémon batch and 30 to 50 cards.
 
 ## H. Yu-Gi-Oh!
 
-Filled in when it ships.
+Never done yet. Use a Yu-Gi-Oh! batch and 30 to 50 cards printed in English.
+
+| Do | Expect |
+|---|---|
+| Modern cards with a set code under the picture, live | On generated photos about 9 in 10 were named, and 6 in 10 added by themselves |
+| The same cards with a set lock | More added, and the right printing more often |
+| Look at the rarities in Batch | Each card has the lowest rarity its code comes in. Editing a card offers the others |
+| Turn on **Highest rarity** in the batch's settings and scan a foil | It gets the highest rarity its code comes in |
+| Open a card in Review whose code comes in several rarities | A Rarity list, and the choice is kept in the batch |
+| Link and Pendulum Monsters, whose code stands elsewhere | Note whether the right printing comes first |
+| Xyz, Fusion and Synchro Monsters, and shiny names | Named less often than ordinary cards. Note which |
+| A French, German, Italian, Spanish or Portuguese card | Found as the English card by its artwork, mostly in Review |
+| Export the deck file (`.ydk`) and the YGOPRODeck collection CSV, and import them where you use them | Never tried. Note any card or column that is refused |
+| Airplane mode | Scanning works. Card pictures are missing |
