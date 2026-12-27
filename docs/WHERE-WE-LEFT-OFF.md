@@ -53,6 +53,7 @@ So they don't have to be made again. The reasons are in [CLAUDE.md](../CLAUDE.md
 - **No Japanese or Korean text recognition for now.** Each language model is over 1 MB more to download. Those cards are found by artwork and collector number.
 - **Pokémon exports are general formats** (plain list, Pokémon TCG Live, Markdown, CSV), since no particular site was needed.
 - **Interface changes are shown as pictures before they are built in.**
+- **Help and known limits live in this repository, not in the app.** A Help sheet for the app was drafted and turned down on 2026-12-27.
 
 ## Loose ends
 

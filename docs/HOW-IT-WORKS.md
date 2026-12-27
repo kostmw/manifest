@@ -86,7 +86,7 @@ Everything specific to a game sits behind one interface, `GameAdapter` in `app/s
 1. Add the game's id to `GameId` in `games/types.ts`. The type checker then lists the places that need it.
 2. Write the index builder in `scripts/games/<game>.ts` and add it to `scripts/build-index.ts`. Respect the source's rate limits and picture rules.
 3. Write the adapter in `app/src/games/<game>/`: where the title, collector line and artwork are on the card, how to parse the collector line, finishes, languages and exports. Register it in `games/registry.ts`.
-4. Give it a mark in `session/NewBatch.tsx`, and its known limits in the Help sheet (`ui/HelpSheet.tsx`).
+4. Give it a mark in `session/NewBatch.tsx`, and list its limits in [Known gaps](KNOWN-GAPS.md).
 5. Add an eval set to `tests/eval/`, as `pokemonCards.ts` does, and tune against it. Then check that the other games' results haven't changed.
 6. Try it with real cards.
 

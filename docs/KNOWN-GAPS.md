@@ -1,6 +1,6 @@
 # Known gaps and ideas
 
-What doesn't work, why, and what could change it. The short version for users is in the app, under Help.
+What doesn't work, why, and what could change it.
 
 _Last checked 2026-12-27._
 
