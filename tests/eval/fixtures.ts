@@ -10,6 +10,7 @@ import type { RgbaImage } from '../../app/src/vision/image';
 import { encodeJpeg, readImage } from './imageIo';
 import { latestTcgdexSnapshot, selectPokemonCards, selectPokemonPhoneCards } from './pokemonCards';
 import { selectEvalCards, selectPhoneCards, type PhoneCard } from './selectCards';
+import { readYugiohScan, selectYugiohCards, selectYugiohPhoneCards } from './yugiohCards';
 import { createRng, phoneParams, randomParams, renderSynthetic, scaleParams, seedFrom, type PhoneScene, type SynthParams } from './synthesize';
 
 export interface Fixture {
@@ -109,13 +110,14 @@ const VARIANTS: Record<
 
 const PHONE_SCENES: readonly PhoneScene[] = ['plain', 'tilt', 'dim'];
 
-/** The cards a set is drawn from: Magic's from the Scryfall bulk file, Pokémon's from the TCGdex snapshot. */
+/** The cards a set is drawn from: Magic's from the Scryfall bulk file, Pokémon's from the TCGdex snapshot, Yu-Gi-Oh!'s from a fixed list. */
 async function evalCardsFor(game: GameId, phone: boolean): Promise<PhoneCard[]> {
   if (game === 'pokemon') {
     const snapshot = latestTcgdexSnapshot();
     if (!snapshot) throw new Error('No TCGdex snapshot in .cache/bulk. Run npm run index:build -- --games pokemon first.');
     return phone ? selectPokemonPhoneCards(snapshot) : (await selectPokemonCards(snapshot)).map((card) => ({ ...card, foil: false }));
   }
+  if (game === 'yugioh') return phone ? selectYugiohPhoneCards() : selectYugiohCards();
   const bulk = latestBulkFile();
   if (!bulk) throw new Error('No Scryfall bulk file in .cache/bulk. Run npm run index:build first.');
   return phone ? selectPhoneCards(bulk) : (await selectEvalCards(bulk)).map((card) => ({ ...card, foil: false }));
@@ -126,12 +128,17 @@ async function evalCardsFor(game: GameId, phone: boolean): Promise<PhoneCard[]> 
  * wider than a 63×88 mm card; the index maps the whole picture onto the card
  * as well, so the rendered card is the picture stretched to the card's shape.
  */
-function trueShape(image: RgbaImage, game: GameId): RgbaImage {
-  if (game === 'mtg') return image;
+function trueShape(image: RgbaImage): RgbaImage {
   const height = Math.round((image.width * 88) / 63);
   const { width, height: h } = image;
   return warpQuad(image, [{ x: 0, y: 0 }, { x: width, y: 0 }, { x: width, y: h }, { x: 0, y: h }], { width, height });
 }
+
+const readCardPicture = async (path: string, game: GameId): Promise<RgbaImage> =>
+  game === 'yugioh' ? readYugiohScan(path) : game === 'pokemon' ? trueShape(await readImage(path)) : readImage(path);
+
+/** Where each game's card pictures are kept, under the eval cache. */
+const PICTURE_DIRS: Record<Exclude<GameId, 'mtg'>, string> = { pokemon: 'tcgdex', yugioh: 'yugipedia' };
 
 /** Builds a synthetic set once (deterministic) and reuses it from .cache afterwards. */
 export async function syntheticFixtures(options: {
@@ -139,7 +146,7 @@ export async function syntheticFixtures(options: {
   regenerate: boolean;
   log: (m: string) => void;
   variant?: SyntheticVariant;
-  /** Magic by default. Pokémon sets live under `<cache>/pokemon/` and are drawn from TCGdex's pictures. */
+  /** Magic by default. The others' sets live under `<cache>/<game>/`, drawn from TCGdex's pictures (Pokémon) and Yugipedia's scans (Yu-Gi-Oh!). */
   game?: GameId;
 }): Promise<Fixture[]> {
   const game = options.game ?? 'mtg';
@@ -162,9 +169,9 @@ export async function syntheticFixtures(options: {
   options.log('Choosing eval cards…');
   const cards = (await evalCardsFor(game, variant.phone === true))
     .filter((card) => !variant.strata || variant.strata.includes(card.stratum))
-    // Scryfall serves each size at its own path; TCGdex's one JPEG (600×825) serves every set.
+    // Scryfall serves each size at its own path; the other games' one picture serves every set.
     .map((card) => (game === 'mtg' ? { ...card, image: card.image.replace('/normal/', `/${variant.size}/`) } : card));
-  const imageDir = join(options.cacheDir, game === 'mtg' ? variant.imageDir : 'tcgdex');
+  const imageDir = join(options.cacheDir, game === 'mtg' ? variant.imageDir : PICTURE_DIRS[game]);
   await fetchImages(cards, imageDir, options.log);
 
   // One scene per card in the standard sets; plain, tilted and dim in the phone sets.
@@ -178,7 +185,7 @@ export async function syntheticFixtures(options: {
   options.log(`Rendering ${jobs.length} synthetic photos…`);
   const labels: Record<string, SyntheticLabel> = {};
   for (const [index, { card, file, seed, scene }] of jobs.entries()) {
-    const source = trueShape(await readImage(cachedImagePath(imageDir, card.id)), game);
+    const source = await readCardPicture(cachedImagePath(imageDir, card.id), game);
     // The same seed in every variant of a set, so each card gets the same scene, only sharper.
     const rng = createRng(seedFrom(seed));
     const aspect = source.width / source.height;

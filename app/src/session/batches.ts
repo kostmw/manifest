@@ -214,7 +214,7 @@ export async function updateItem(
  */
 export async function changeItemPrinting(item: BatchItem, printing: Printing, game: GameId): Promise<string | null> {
   const adapter = getGame(game);
-  const finish = printing.finishes.includes(item.finish) ? item.finish : adapter.defaultFinish(printing, adapter.isFoil(item.finish));
+  const finish = printing.finishes.includes(item.finish) ? item.finish : adapter.defaultFinish(printing, !adapter.rarityFinishes && adapter.isFoil(item.finish));
   // A printing that only exists in another language carries that language, as when it is added.
   const lang = printing.lang !== 'en' ? printing.lang : item.printing.lang !== 'en' ? adapter.defaultLang : item.lang;
   return updateItem(item.id, { printing, finish, lang });

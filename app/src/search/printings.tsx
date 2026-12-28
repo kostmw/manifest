@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { getGame, thumbnailUrl } from '../games/registry';
 import { loadPrintings } from '../games/indexClient';
 import type { Printing } from '../games/types';
+import { printingCode } from '../review/explain';
 import { addCard } from '../session/batches';
 import type { Batch } from '../session/types';
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, FIELD } from '../ui/styles';
@@ -58,13 +59,13 @@ export function PrintingRow({
   highlighted?: boolean;
 }) {
   const game = getGame(batch.game);
-  const code = `${printing.set.toUpperCase()} ${printing.number}`;
+  const code = printingCode(printing);
 
   const add = async (finish: string, finishLabel: string) => {
     const name = printing.exportName ?? printing.name;
     try {
       await addCard(batch, printing, { finish });
-      const suffix = game.isFoil(finish) ? ` ${finishLabel.toLowerCase()}` : '';
+      const suffix = game.rarityFinishes || game.isFoil(finish) ? ` ${finishLabel.toLowerCase()}` : '';
       onAdded?.({ text: `Added ${name} (${code})${suffix} to ${batch.name}`, failed: false });
     } catch {
       onAdded?.({ text: `Couldn't save ${name}. Your browser's storage may be full.`, failed: true });
@@ -105,8 +106,8 @@ export function PrintingRow({
           {!onChoose && printing.finishes.map((finish) => {
             const label = game.finishes.find((choice) => choice.code === finish)?.label ?? finish;
             // One plain "Add": the printing's first plain finish. Any other finish names itself
-            // (a Pokémon card that comes both plain and holo: "Add", "Add holo").
-            const named = game.isFoil(finish) || printing.finishes.find((other) => !game.isFoil(other)) !== finish;
+            // (a Pokémon card that comes both plain and holo: "Add", "Add holo"). A rarity always does.
+            const named = game.rarityFinishes || game.isFoil(finish) || printing.finishes.find((other) => !game.isFoil(other)) !== finish;
             return (
               <button
                 key={finish}

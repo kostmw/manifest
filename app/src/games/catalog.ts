@@ -18,7 +18,11 @@ export interface IndexSource {
 
 export interface CatalogPrinting {
   printing: Printing;
-  /** Null when the index has no fingerprints, or none for this printing. */
+  /**
+   * Null when the index has no fingerprints, or none for this printing. Several
+   * rows after one another when it isn't known which of the name's artworks
+   * the printing has (GameIndex.artworksByName).
+   */
   fingerprint: Uint32Array | null;
 }
 
@@ -112,14 +116,26 @@ export class Catalog {
       if (printing.name !== name) return;
       found.push({ printing, fingerprint: hashes ? rowOf(hashes, row) : null });
     });
+    if ((await this.source.gameIndex()).artworksByName) {
+      const all = joinRows(found.map((entry) => entry.fingerprint));
+      for (const entry of found) entry.fingerprint = all;
+    }
     const order = new Map(sortPrintings(found.map((entry) => entry.printing)).map((printing, i) => [printing.id, i]));
     return found.sort((a, b) => order.get(a.printing.id)! - order.get(b.printing.id)!);
   }
 
-  /** One printing of a global search hit. */
-  async printingAt(shard: number, row: number): Promise<CatalogPrinting | null> {
-    const [printings, hashes] = await Promise.all([this.printingShard(shard), this.hashShard(shard).catch(() => null)]);
-    const printing = printings[row];
+  /**
+   * One printing of a global search hit. Where a hit is an artwork of the name
+   * rather than of the printing (GameIndex.artworksByName), it stands for all
+   * of the name's printings: one from `sets` is given when there is one.
+   */
+  async printingAt(shard: number, row: number, sets?: ReadonlySet<string> | null): Promise<CatalogPrinting | null> {
+    const [index, printings, hashes] = await Promise.all([this.source.gameIndex(), this.printingShard(shard), this.hashShard(shard).catch(() => null)]);
+    let printing = printings[row];
+    if (printing && sets && index.artworksByName) {
+      const { name } = printing;
+      printing = printings.find((other) => other.name === name && sets.has(other.set)) ?? printing;
+    }
     return printing ? { printing, fingerprint: hashes ? rowOf(hashes, row) : null } : null;
   }
 
@@ -159,4 +175,15 @@ function rowOf(shard: HashShard, row: number): Uint32Array | null {
   const words = shard.rowBytes / 4;
   const slice = shard.words.subarray(row * words, (row + 1) * words);
   return slice.some((word) => word !== 0) ? slice : null;
+}
+
+function joinRows(rows: readonly (Uint32Array | null)[]): Uint32Array | null {
+  const known = rows.filter((row) => row !== null);
+  if (known.length === 0) return null;
+  const all = new Uint32Array(known.reduce((sum, row) => sum + row.length, 0));
+  known.reduce((offset, row) => {
+    all.set(row, offset);
+    return offset + row.length;
+  }, 0);
+  return all;
 }

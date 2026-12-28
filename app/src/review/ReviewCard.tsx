@@ -4,7 +4,7 @@
  * (1–5 pick, Enter accept, X discard, F foil, +/- quantity, S search).
  */
 import { useEffect, useRef, useState } from 'react';
-import { getGame, thumbnailUrl } from '../games/registry';
+import { getGame, pictureUrl, thumbnailUrl } from '../games/registry';
 import type { Printing } from '../games/types';
 import { PrintingPicker } from '../search/PrintingPicker';
 import { acceptReview, acceptReviews, discardReview, similarReviews } from '../session/reviews';
@@ -96,8 +96,11 @@ export function ReviewCard({
     if (stickyActions) window.scrollTo({ top: 0 });
   }, [stickyActions]);
   const chosen = custom ?? (selected !== null ? candidates[selected]?.printing ?? null : null);
-  const finish = chosen ? game.defaultFinish(chosen, foil) : null;
-  const finishLabel = finish ? (game.finishes.find((choice) => choice.code === finish)?.label ?? finish) : null;
+  /** Where finishes are rarities, the one the user picked; it holds while the chosen printing comes in it. */
+  const [rarity, setRarity] = useState<string | null>(null);
+  const finish = !chosen ? null : game.rarityFinishes && rarity && chosen.finishes.includes(rarity) ? rarity : game.defaultFinish(chosen, foil);
+  const labelOf = (code: string) => game.finishes.find((choice) => choice.code === code)?.label ?? code;
+  const finishLabel = finish ? labelOf(finish) : null;
   const similar = chosen ? similarReviews(pending, review, chosen.name) : [];
   const candidateNames = new Set(candidates.map((candidate) => candidate.printing.name));
   // When the name is sure, the title's runners-up are noise: only the printing is in question.
@@ -133,7 +136,7 @@ export function ReviewCard({
             review: item,
             resolution: {
               printing: chosen,
-              finish: game.defaultFinish(chosen, item === review ? foil : item.foil),
+              finish: item === review ? finish! : game.defaultFinish(chosen, item.foil),
               qty: item === review ? qty : item.qty,
             },
           })),
@@ -170,7 +173,9 @@ export function ReviewCard({
         setCustom(null);
       } else if (key === 'enter' && !ownButton(event)) accept();
       else if (key === 'x') discard();
-      else if (key === 'f') setFoil((value) => !value);
+      else if (key === 'f' && game.rarityFinishes) {
+        if (chosen && finish) setRarity(chosen.finishes[(chosen.finishes.indexOf(finish) + 1) % chosen.finishes.length] ?? null);
+      } else if (key === 'f') setFoil((value) => !value);
       else if (key === '+' || key === '=') setQty((value) => value + 1);
       else if (key === '-' || key === '_') setQty((value) => Math.max(1, value - 1));
       else if (key === 's') setPicking({ searchFirst: true });
@@ -195,7 +200,7 @@ export function ReviewCard({
         <figure className="flex flex-col gap-1">
           {chosen?.image ? (
             <img
-              src={chosen.image}
+              src={pictureUrl(chosen.image)}
               alt={`${chosen.name}, ${printingCode(chosen)}`}
               className="aspect-[488/680] w-full rounded-lg bg-zinc-800 object-cover"
             />
@@ -325,12 +330,39 @@ export function ReviewCard({
       )}
 
       <div className="flex flex-wrap items-center gap-3">
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" checked={foil} onChange={(event) => setFoil(event.target.checked)} className="size-5 accent-amber-400" />
-          {game.foilLabel} <span className={KEY}>F</span>
-        </label>
-        {chosen && finishLabel && foil !== game.isFoil(finish!) && (
-          <span className="text-xs text-zinc-400">This printing only comes as {finishLabel.toLowerCase()}.</span>
+        {game.rarityFinishes ? (
+          chosen &&
+          finish && (
+            <label className="flex min-h-11 min-w-0 items-center gap-2 text-sm">
+              Rarity
+              {chosen.finishes.length > 1 ? (
+                <select
+                  value={finish}
+                  onChange={(event) => setRarity(event.target.value)}
+                  className="min-h-11 min-w-0 rounded-md border border-zinc-700 bg-zinc-950 px-2 text-base text-zinc-100 sm:text-sm"
+                >
+                  {chosen.finishes.map((code) => (
+                    <option key={code} value={code}>
+                      {labelOf(code)}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span className="text-zinc-400">{finishLabel}</span>
+              )}
+              {chosen.finishes.length > 1 && <span className={KEY}>F</span>}
+            </label>
+          )
+        ) : (
+          <>
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <input type="checkbox" checked={foil} onChange={(event) => setFoil(event.target.checked)} className="size-5 accent-amber-400" />
+              {game.foilLabel} <span className={KEY}>F</span>
+            </label>
+            {chosen && finishLabel && foil !== game.isFoil(finish!) && (
+              <span className="text-xs text-zinc-400">This printing only comes as {finishLabel.toLowerCase()}.</span>
+            )}
+          </>
         )}
         <div className="ml-auto flex items-center gap-1">
           <button type="button" aria-label="One fewer" onClick={() => setQty((value) => Math.max(1, value - 1))} className={STEPPER}>
@@ -360,7 +392,7 @@ export function ReviewCard({
         <div className={stickyActions ? 'mx-auto flex max-w-3xl gap-2' : 'contents'}>
           <button type="button" disabled={!chosen} onClick={accept} className={`${BUTTON_PRIMARY} ${stickyActions ? 'min-h-12 min-w-0 flex-1' : ''}`}>
             <span className="truncate">
-              {chosen ? `Add ${qty > 1 ? `${qty} × ` : ''}${stickyActions ? `${chosen.exportName ?? chosen.name} · ` : ''}${printingCode(chosen)}${finish && game.isFoil(finish) ? ` ${finishLabel?.toLowerCase()}` : ''}` : 'Add'}
+              {chosen ? `Add ${qty > 1 ? `${qty} × ` : ''}${stickyActions ? `${chosen.exportName ?? chosen.name} · ` : ''}${printingCode(chosen)}${finish && (game.rarityFinishes || game.isFoil(finish)) ? ` ${finishLabel?.toLowerCase()}` : ''}` : 'Add'}
             </span>
             <span className={`${KEY} ml-2 hidden border-zinc-800 text-zinc-800 sm:inline`}>Enter</span>
           </button>

@@ -441,3 +441,32 @@ test('keeps a Pokémon batch apart: its own cards, finishes and exports', async 
   await page.getByText('Merge, back up, restore').click();
   await expect(page.getByRole('combobox', { name: 'Merge another batch into this one' })).toHaveCount(0);
 });
+
+test('keeps a Yu-Gi-Oh! batch: printed set codes, rarities and its own exports', async ({ page }) => {
+  await openBatch(page);
+  await newBatch(page, /^Yu-Gi-Oh!/);
+  await expect(page.getByText(/^Yu-Gi-Oh! · Any set · Lowest rarity · EN · NM$/)).toBeVisible();
+
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Search' }).click();
+  await expect(page.getByText(/^Card data from YGOPRODeck/)).toBeVisible();
+  await add(page, 'dark magic', 'Dark Magician', 'Add common SS04-ENA01');
+  await add(page, 'dark magic', 'Dark Magician', 'Add quarter century secret rare RA03-EN080');
+  await add(page, 'stardust', 'Stardust Dragon', 'Add ghost rare TDGS-EN040');
+  await add(page, 'stardust', 'Stardust Dragon', 'Add ghost rare TDGS-EN040');
+  await add(page, 'sheep', 'Sheep Token', 'Add common TKN1-EN001');
+
+  await openBatch(page);
+  await expect(page.getByTestId('batch-total')).toHaveText('5 cards');
+  // A rarity is always shown, and can be changed to another the code comes in.
+  await expect(page.getByText('SS04-ENA01 · Speed Duel Starter Decks: Match of the Millennium · Common')).toBeVisible();
+  await editRow(page, 'Stardust Dragon');
+  const rarity = page.getByRole('combobox', { name: 'Finish of Stardust Dragon' });
+  await expect(rarity.getByRole('option')).toHaveText(['Ultra Rare', 'Ultimate Rare', 'Ghost Rare']);
+  await rarity.selectOption('Ultra Rare');
+
+  // Passcodes, once per copy, Synchro Monsters in the Extra Deck, no token.
+  const deck = await exportAs(page, /^Deck file/);
+  await expect(deck).toHaveText(['#created by Manifest', '#main', '46986414', '46986414', '#extra', '44508094', '44508094', '!side'].join('\n'));
+  const csv = await exportAs(page, /^YGOPRODeck collection CSV/);
+  await expect(csv).toContainText('Stardust Dragon,2,44508094,Ultra Rare,NM,,The Duelist Genesis,TDGS-EN040');
+});

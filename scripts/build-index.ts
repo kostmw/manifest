@@ -1,7 +1,7 @@
 /**
  * Builds the index artifacts that the app downloads, for every game.
  *
- *   npm run index:build                    # Scryfall's bulk data and TCGdex, into data/
+ *   npm run index:build                    # Scryfall's bulk data, TCGdex and YGOPRODeck, into data/
  *   npm run index:build -- --games mtg     # one game; the manifest keeps the others already in --out
  *   npm run index:build -- --source f.jsonl --out dir                        # Magic from a local file, for tests
  *   npm run index:build -- --source pokemon=tcgdex.json --source mtg=f.jsonl # each game from a local file
@@ -13,6 +13,10 @@
  * from, so only new or changed cards are downloaded. --fingerprints
  * cache-only builds from the cache without downloading; --fingerprints none
  * leaves them out (tests). --images dir keeps the downloaded images too.
+ *
+ * A game whose pictures the site must serve itself (Yu-Gi-Oh!) gets them from
+ * the same downloads, kept in --pictures and copied to <out>/pictures. A
+ * printing whose picture isn't there has no `image`.
  */
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -22,10 +26,12 @@ import { FINGERPRINT_BYTES, FINGERPRINT_VERSION } from '../app/src/recognize/fin
 import { buildFingerprints, type FingerprintMode } from './fingerprints';
 import { mtgIndexBuilder } from './games/mtg';
 import { pokemonIndexBuilder } from './games/pokemon';
+import { yugiohIndexBuilder } from './games/yugioh';
 import type { GameIndexBuilder } from './games/types';
+import { pictureId, PictureStore } from './pictures';
 import { writeGameIndex, writeManifest, type FingerprintData } from './writeIndex';
 
-const BUILDERS: Record<GameId, GameIndexBuilder> = { mtg: mtgIndexBuilder, pokemon: pokemonIndexBuilder };
+const BUILDERS: Record<GameId, GameIndexBuilder> = { mtg: mtgIndexBuilder, pokemon: pokemonIndexBuilder, yugioh: yugiohIndexBuilder };
 
 const { values } = parseArgs({
   options: {
@@ -35,6 +41,7 @@ const { values } = parseArgs({
     cache: { type: 'string', default: '.cache/bulk' },
     fingerprints: { type: 'string', default: 'fetch' },
     'fingerprint-cache': { type: 'string', default: '.cache/fingerprints' },
+    pictures: { type: 'string', default: '.cache/pictures' },
     images: { type: 'string' },
   },
 });
@@ -69,16 +76,28 @@ for (const game of games) {
   const data = await builder.buildIndex({ sourceFile: sources.get(game), cacheDir: values.cache!, log: console.log });
 
   let fingerprints: FingerprintData | undefined;
+  const pictures = builder.hostsPictures && mode !== 'none' ? new PictureStore(game, values.pictures!) : undefined;
   if (mode !== 'none') {
-    const result = await buildFingerprints(data.printings, {
+    const result = await buildFingerprints(data.artworks ?? data.printings, {
       mode,
       regions: getGame(game).regions,
       images: builder.images,
       cacheFile: join(values['fingerprint-cache']!, `${game}.json`),
       imageDir: values.images ?? null,
+      pictures,
       log: console.log,
     });
     fingerprints = { version: FINGERPRINT_VERSION, rowBytes: FINGERPRINT_BYTES, imageSize: 'small', byId: result.fingerprints };
+  }
+
+  if (builder.hostsPictures) {
+    const shown = new Set<string>();
+    for (const printing of data.printings) {
+      const id = printing.image && pictureId(printing.image);
+      if (id && pictures?.has(id)) shown.add(id);
+      else delete printing.image;
+    }
+    if (pictures) console.log(`pictures: ${pictures.publish(shown, values.out!)} for the site to serve`);
   }
 
   const index = await writeGameIndex(game, data, builder, values.out!, fingerprints);
@@ -93,7 +112,7 @@ for (const game of games) {
   );
   console.log(
     index.hashes
-      ? `fingerprints: ${fingerprints!.byId.size} of ${data.printings.length} printings, ${(total(index.hashes) / 1e6).toFixed(2)} MB`
+      ? `fingerprints: ${fingerprints!.byId.size} of ${(data.artworks ?? data.printings).length} ${data.artworks ? 'artworks' : 'printings'}, ${(total(index.hashes) / 1e6).toFixed(2)} MB`
       : 'fingerprints: none',
   );
 }

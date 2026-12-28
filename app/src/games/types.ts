@@ -1,6 +1,6 @@
 /** Shared by the app and the offline index builders, so it must stay free of browser and Node APIs. */
 
-export type GameId = 'mtg' | 'pokemon';
+export type GameId = 'mtg' | 'pokemon' | 'yugioh';
 
 /** One printing as stored in the index. Game-specific fields live in `attrs`, read only by that game's adapter. */
 export interface Printing {
@@ -19,8 +19,11 @@ export interface Printing {
   set: string;
   setName: string;
   number: string;
+  /** Set and number as the card prints them, when that isn't "SET NUMBER" (Yu-Gi-Oh!'s "LOB-EN001"). */
+  code?: string;
   finishes: string[];
   lang: string;
+  /** The picture's address, or its path under the site's data/ where the game's pictures are re-hosted. */
   image?: string;
   /** ISO date. */
   released?: string;
@@ -57,6 +60,13 @@ export interface GameIndex {
    * then recognizes by text alone.
    */
   hashes?: IndexFile[];
+  /**
+   * Set when the game's data doesn't say which artwork a printing has
+   * (Yu-Gi-Oh!): the fingerprints in the rows of a name's printings are then
+   * the name's different artworks, in no relation to the printing of the same
+   * row, and every printing of the name is compared with all of them.
+   */
+  artworksByName?: true;
   /** Which fingerprint algorithm built `hashes`; see recognize/fingerprint.ts. */
   fingerprint?: { version: number; rowBytes: number; imageSize: string };
   /** Set code → collector number → name, for reading a card by its collector line alone (collectorIndex.ts). */

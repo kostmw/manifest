@@ -3,6 +3,7 @@ import { canShare, downloadText, shareText } from '../export/deliver';
 import { ExportPanel } from '../export/ExportPanel';
 import { settingsSummary } from '../capture/ScanSettings';
 import { getGame, thumbnailUrl } from '../games/registry';
+import { printingCode } from '../review/explain';
 import { PrintingPicker } from '../search/PrintingPicker';
 import { DoneLabel, useDoneFlash } from '../ui/DoneButton';
 import { Icon } from '../ui/icons';
@@ -44,7 +45,7 @@ function ItemRow({ item, batch, onRemoved }: { item: BatchItem; batch: Batch; on
   const name = printing.exportName ?? printing.name;
   // The name printed on the card, when it isn't its own (exports keep its own).
   const shown = printing.printedName ?? name;
-  const code = `${printing.set.toUpperCase()} ${printing.number}`;
+  const code = printingCode(printing);
 
   return (
     <li className="flex flex-col gap-2 rounded-2xl bg-zinc-800/50 py-1.5 pr-1.5 pl-2">
@@ -65,7 +66,7 @@ function ItemRow({ item, batch, onRemoved }: { item: BatchItem; batch: Batch; on
           <span className="flex w-full min-w-0 items-baseline gap-1 text-xs text-zinc-400">
             <span className="truncate">
               <span className="whitespace-nowrap">{code}</span> · {printing.setName}
-              {adapter.isFoil(item.finish) ? ` · ${adapter.finishes.find((choice) => choice.code === item.finish)?.label ?? item.finish}` : ''}
+              {adapter.rarityFinishes || adapter.isFoil(item.finish) ? ` · ${adapter.finishes.find((choice) => choice.code === item.finish)?.label ?? item.finish}` : ''}
             </span>
             {/* Named by what it shows (WCAG 2.5.3: "Sol Ring CMM 410 · Commander Masters, edit"). */}
             <span className="sr-only">, edit</span>

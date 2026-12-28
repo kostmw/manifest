@@ -37,7 +37,7 @@ export interface ExtraColumn {
 export interface ExportFormat {
   id: string;
   label: string;
-  extension: 'txt' | 'md' | 'csv';
+  extension: 'txt' | 'md' | 'csv' | 'ydk';
   mimeType: string;
   /** False when output is the same whichever way the rows are grouped. */
   supportsGrouping: boolean;
