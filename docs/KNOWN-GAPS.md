@@ -2,7 +2,7 @@
 
 What doesn't work, why, and what could change it.
 
-_Last checked 2026-12-27._
+_Last checked 2026-12-28._
 
 ## Every game
 
@@ -71,7 +71,7 @@ _Last checked 2026-12-27._
 - **Pull requests show no checks.** The tests run only after a merge to `main`, where a failure stops the deploy. Run them locally first.
 - **TCGdex publishes no rate limit and no terms for its pictures.** The build is slow and caches everything, but this could change without notice.
 - **YGOPRODeck blocks an address for an hour** above 20 requests a second. The build stays at 10.
-- **The site is about 260 MB,** mostly Yu-Gi-Oh!'s pictures. GitHub Pages allows [1 GB](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits), so another game with its own pictures would still fit.
+- **The site is about 260 MB** (200 MB compressed), mostly Yu-Gi-Oh!'s pictures. GitHub Pages allows [1 GB](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits), so another game with its own pictures would still fit.
 
 ## Ideas, roughly by value
 

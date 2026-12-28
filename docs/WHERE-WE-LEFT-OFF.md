@@ -1,6 +1,6 @@
 # Where we left off
 
-_Last updated 2026-12-27. Update this page whenever a piece of work ends._
+_Last updated 2026-12-28. Update this page whenever a piece of work ends._
 
 Manifest does what it set out to do for Magic. It also scans Pokémon and Yu-Gi-Oh! cards, so far only tested on generated photos. The site is live, and its card data rebuilds itself every night. What's left is mostly trying it with real cards.
 
@@ -15,7 +15,7 @@ Manifest does what it set out to do for Magic. It also scans Pokémon and Yu-Gi-
 | Works offline after one visit | Built and tested in Chromium. Not checked on a phone |
 | Design and tap animations | Done and live. No feedback from a phone yet |
 | Pokémon search, lists and scanning | Live since 2026-12-23. Never tried with a real card |
-| Yu-Gi-Oh! search, lists and scanning | Live since 2026-12-27. Built in one go, and never tried with a real card |
+| Yu-Gi-Oh! search, lists and scanning | Live since 2026-12-28. Built in one go, and never tried with a real card |
 
 The milestones are named M0 to M8 in [CLAUDE.md](../CLAUDE.md), and all of them are merged. M7 is Pokémon and M8 is Yu-Gi-Oh!.
 
@@ -48,7 +48,7 @@ The original goals were 98% of names and 95% of printings on clean, modern cards
 
 ## Decisions already made
 
-So they don't have to be made again. The reasons are in [CLAUDE.md](../CLAUDE.md).
+So they don't have to be made again. The measurements behind them are in [the history](HISTORY.md).
 
 - **It costs nothing to run:** a static site, no server, no accounts, no paid services. All recognition happens on the user's device.
 - **It isn't a collection manager:** no prices, portfolio or deck building.

@@ -1,6 +1,6 @@
 # How it works
 
-A tour for someone who hasn't seen the code, or has forgotten it. The full specification, with the measurements behind each choice, is in [CLAUDE.md](../CLAUDE.md).
+A tour for someone who hasn't seen the code, or has forgotten it. The full specification is in [CLAUDE.md](../CLAUDE.md), and the measurements behind each choice are in [the history](HISTORY.md).
 
 ## The big picture
 
@@ -58,16 +58,16 @@ Live mode adds one more job: counting each card once (`recognize/liveSession.ts`
 
 ## The card data
 
-`npm run index:build` writes these to `data/`, for each game. Sizes are from the build of 2026-12-27.
+`npm run index:build` writes these to `data/`, for each game. Sizes are from the build of 2026-12-28.
 
 | File | Holds | Magic | Pokémon | Yu-Gi-Oh! |
 |---|---|---|---|---|
-| `names` | Every card name | 38,090 names, 1.2 MB | 8,550 names, 0.2 MB | 14,178 names |
-| `printings` (256 or 64 parts) | Every printing | 111,153, 45.7 MB | 35,039, 11.1 MB | 38,830, 13.6 MB |
-| `hashes` (same parts) | Fingerprints | 110,991, 1.8 MB | 23,814, 0.6 MB | 14,334, one per artwork |
-| `collectors` | Set and number to name | 0.9 MB | 0.4 MB | small |
+| `names` | Every card name | 38,090 names, 1.2 MB | 8,550 names, 0.2 MB | 14,178 names, 0.3 MB |
+| `printings` (256 or 64 parts) | Every printing | 111,154, 45.7 MB | 35,039, 11.1 MB | 38,830, 13.6 MB |
+| `hashes` (same parts) | Fingerprints | 110,992, 1.8 MB | 23,814, 0.6 MB | 14,334, 0.6 MB, one per artwork |
+| `collectors` | Set and number to name | 0.9 MB | 0.4 MB | 0.4 MB |
 | `sets` | Set names and dates | small | small | small |
-| `pictures` | Card pictures, small WebP files | from Scryfall | from TCGdex | 14,334 files, about 180 MB |
+| `pictures` | Card pictures, small WebP files | from Scryfall | from TCGdex | 14,178 files, about 180 MB |
 | `manifest.json` | Every file's size and checksum | shared | shared | shared |
 
 Only Yu-Gi-Oh! has its pictures on our own site, because YGOPRODeck asks for that. They are loaded when a card is shown, and aren't in the manifest or kept offline.

@@ -21,7 +21,8 @@ Start with **[Where we left off](docs/WHERE-WE-LEFT-OFF.md)**. If it has been mo
 | [How it works](docs/HOW-IT-WORKS.md) | The parts of the app, how a card is recognized, where the code is |
 | [Running it](docs/RUNNING-IT.md) | Local setup, tests, the nightly build, deploys, what to do when they break |
 | [Phone test checklist](docs/PHONE-TEST.md) | What to try with real cards, and what should happen |
-| [CLAUDE.md](CLAUDE.md) | The full specification, the rules for data sources, and every measured change |
+| [History](docs/HISTORY.md) | Every milestone and phone test, with the numbers before and after each change |
+| [CLAUDE.md](CLAUDE.md) | The full specification and the rules for data sources: the briefing Claude reads |
 
 ## Try it locally
 
