@@ -68,6 +68,12 @@ export interface CollectorReading {
   rarity?: string;
   /** The data source's language code, when printed. */
   lang?: string;
+  /**
+   * The line is one code that matchCollector compares whole with a printing's,
+   * misread characters and all (Yu-Gi-Oh!'s "LOB-EN001"): `text` holds every
+   * reading of it, and a number misread is not looked for again.
+   */
+  wholeCode?: true;
   /** The OCR text it came from. */
   text: string;
 }
@@ -115,6 +121,13 @@ export interface GameAdapter {
    * says which printing a scan is (identify.ts).
    */
   languagePrintings?: boolean;
+  /**
+   * Finishes are rarities (Yu-Gi-Oh!): a printing can come in many, none of
+   * them the obvious one, so a card's finish is always named, the review
+   * offers a choice of them, and the batch setting picks the highest or the
+   * lowest where a printing has several.
+   */
+  rarityFinishes?: boolean;
   languages: readonly Choice[];
   conditions: readonly Choice[];
   defaultLang: string;

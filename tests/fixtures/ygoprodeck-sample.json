@@ -1,0 +1,36 @@
+{
+ "fetchedAt": "2026-12-27T18:54:45.914Z",
+ "released": {
+  "25th Anniversary Rarity Collection": "2023-11-02",
+  "Collectible Tins 2008 Wave 1": "2008-08-18",
+  "Dark Beginning 1": "2004-10-12",
+  "Duelist Alliance": "2014-08-14",
+  "Duelist Pack: Yugi": "2009-07-07",
+  "Legend of Blue Eyes White Dragon": "2002-03-08",
+  "Legendary 5D's Decks": "2025-11-06",
+  "Legendary Collection 4: Joey's World": "2013-10-11",
+  "Maximum Crisis": "2017-05-04",
+  "Metal Raiders": "2002-06-26",
+  "OTS Tournament Pack 12": "2019-12-05",
+  "OTS Tournament Pack 12 (POR)": "2019-12-05",
+  "Quarter Century Bonanza": "2024-11-07",
+  "San Diego Comic-Con promotional cards": "2006-07-20",
+  "Shadow Specters: Special Edition": "2013-12-13",
+  "Speed Duel Starter Decks: Match of the Millennium": "2020-05-15",
+  "Starter Deck: Yuya": "2016-05-26",
+  "The Duelist Genesis": "2008-09-02",
+  "The Lost Art Promotion (series)": "2024-02-14",
+  "The Lost Art Promotion N": "2020-02-01"
+ },
+ "cards": [
+  {"id": 46986414, "name": "Dark Magician", "type": "Normal Monster", "race": "Spellcaster", "attribute": "DARK", "atk": 2500, "def": 2100, "level": 7, "sets": [["Legend of Blue Eyes White Dragon", "LOB-005", "Ultra Rare"], ["Legend of Blue Eyes White Dragon", "LOB-E003", "Ultra Rare"], ["Legend of Blue Eyes White Dragon", "LOB-EN005", "Ultra Rare"], ["Quarter Century Bonanza", "RA03-EN080", "Platinum Secret Rare"], ["Quarter Century Bonanza", "RA03-EN080", "Quarter Century Secret Rare"], ["Speed Duel Starter Decks: Match of the Millennium", "SS04-ENA01", "Common"]], "images": [46986414, 46986415, 46986416, 46986417, 46986418, 46986419, 36996508, 46986420, 46986421]},
+  {"id": 14558127, "name": "Ash Blossom & Joyous Spring", "type": "Tuner Monster", "race": "Zombie", "attribute": "FIRE", "atk": 0, "def": 1800, "level": 3, "sets": [["25th Anniversary Rarity Collection", "RA01-EN008", "Collector's Rare"], ["25th Anniversary Rarity Collection", "RA01-EN008", "Platinum Secret Rare"], ["25th Anniversary Rarity Collection", "RA01-EN008", "Quarter Century Secret Rare"], ["25th Anniversary Rarity Collection", "RA01-EN008", "Secret Rare"], ["25th Anniversary Rarity Collection", "RA01-EN008", "Super Rare"], ["25th Anniversary Rarity Collection", "RA01-EN008", "Ultimate Rare"], ["25th Anniversary Rarity Collection", "RA01-EN008", "Ultra Rare"], ["Legendary 5D's Decks", "L5DD-ENC09", "2"], ["Maximum Crisis", "MACR-EN036", "Secret Rare"]], "images": [14558127, 14558128]},
+  {"id": 44508094, "name": "Stardust Dragon", "type": "Synchro Monster", "race": "Dragon", "attribute": "WIND", "atk": 2500, "def": 2000, "level": 8, "sets": [["Collectible Tins 2008 Wave 1", "CT05-EN001", "Secret Rare"], ["Shadow Specters: Special Edition", "SHSP-ENSE1", "Super Rare"], ["The Duelist Genesis", "TDGS-EN040", "Ghost Rare"], ["The Duelist Genesis", "TDGS-EN040", "Ultimate Rare"], ["The Duelist Genesis", "TDGS-EN040", "Ultra Rare"]], "images": [44508094, 44508095]},
+  {"id": 16178681, "name": "Odd-Eyes Pendulum Dragon", "type": "Pendulum Effect Monster", "race": "Dragon", "attribute": "DARK", "atk": 2500, "def": 2000, "level": 7, "sets": [["Duelist Alliance", "DUEA-EN004", "Secret Rare"], ["Duelist Alliance", "DUEA-EN004", "Ultimate Rare"], ["Starter Deck: Yuya", "YS16-EN008", "Common"]], "images": [16178681, 16178682, 16178683]},
+  {"id": 41420027, "name": "Solemn Judgment", "type": "Trap Card", "race": "Counter", "sets": [["Metal Raiders", "MRD-127", "Ultra Rare"], ["OTS Tournament Pack 12", "OP12-EN003", "Ultimate Rare"], ["OTS Tournament Pack 12 (POR)", "OP12-PT003", "Ultimate Rare"], ["The Lost Art Promotion (series)", "LART-EN014", "Common"], ["The Lost Art Promotion N", "LART-EN014", "Ultra Rare"]], "images": [41420027]},
+  {"id": 44095762, "name": "Mirror Force", "type": "Trap Card", "race": "Normal", "sets": [["Duelist Pack: Yugi", "DPYG-EN027", "Ultra Rare"], ["Metal Raiders", "MRD-138", "Ultra Rare"], ["Metal Raiders", "MRD-EN138", "Ultra Rare"]], "images": [44095762]},
+  {"id": 33178416, "name": "Misairuzame", "type": "Normal Monster", "race": "Fish", "attribute": "WATER", "atk": 1400, "def": 1600, "level": 5, "sets": [["Legend of Blue Eyes White Dragon", "LOB-111", "Common"], ["Legend of Blue Eyes White Dragon", "LOB-E089", "Common"], ["Legend of Blue Eyes White Dragon", "LOB-EN111", "Common"]], "images": [33178416]},
+  {"id": 53129443, "name": "Dark Hole", "type": "Spell Card", "race": "Normal", "sets": [["Dark Beginning 1", "DB32", "Common"], ["Legend of Blue Eyes White Dragon", "LOB-EN052", "Super Rare"]], "images": [53129443]},
+  {"id": 73915052, "name": "Sheep Token", "type": "Token", "race": "Beast", "sets": [["Legendary Collection 4: Joey's World", "LC04-EN004", "Ultra Rare"], ["Legendary Collection 4: Joey's World", "LC04-EN005", "Ultra Rare"], ["Legendary Collection 4: Joey's World", "LC04-EN006", "Ultra Rare"], ["Legendary Collection 4: Joey's World", "LC04-EN007", "Ultra Rare"], ["San Diego Comic-Con promotional cards", "TKN1-EN001", "Common"], ["San Diego Comic-Con promotional cards", "TKN1-EN002", "Common"], ["San Diego Comic-Con promotional cards", "TKN1-EN003", "Common"], ["San Diego Comic-Con promotional cards", "TKN1-EN004", "Common"]], "images": [73915052, 73915053, 73915054, 73915055]}
+ ]
+}

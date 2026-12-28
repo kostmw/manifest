@@ -18,6 +18,7 @@ import {
   cornersMapping,
   deglared,
   distanceAt,
+  FINGERPRINT_WORDS,
   fingerprintAt,
   toWords,
   type CardMapping,
@@ -426,15 +427,18 @@ function nearestRows(queries: readonly Query[], table: FingerprintTable): { shar
   return hits;
 }
 
-function minDistance(queries: readonly Query[], table: Uint32Array, row: number): { distance: number; query: Query } {
+/** The query nearest to a printing's fingerprint (or to the nearest of several, one row each; see GameIndex.artworksByName). */
+function minDistance(queries: readonly Query[], table: Uint32Array): { distance: number; query: Query } {
   let best = Number.POSITIVE_INFINITY;
   let which = queries[0]!;
-  for (const query of queries) {
-    const d = distanceAt(query.words, table, row);
-    const sum = d.art + d.card;
-    if (sum < best) {
-      best = sum;
-      which = query;
+  for (let row = 0; row * FINGERPRINT_WORDS < table.length; row++) {
+    for (const query of queries) {
+      const d = distanceAt(query.words, table, row);
+      const sum = d.art + d.card;
+      if (sum < best) {
+        best = sum;
+        which = query;
+      }
     }
   }
   return { distance: best, query: which };
@@ -465,7 +469,7 @@ const WEIGHTS = { title: 2, hash: 1.5, collector: 1.2 };
  */
 function nearNumber(scored: PrintingCandidate[], collector: CollectorReading | null, title: TitleMatch, trace: string[]): void {
   const name = title.confidence >= SURE_TITLE ? title.candidates[0]?.name : undefined;
-  if (!name || !collector || collector.numbers.length === 0) return;
+  if (!name || !collector || collector.wholeCode || collector.numbers.length === 0) return;
   const own = scored.filter((c) => c.printing.name === name);
   if (own.length < 2 || own.some((c) => c.collector?.number === 'exact')) return;
   const cores = own.map((c) => collectorNumberCore(c.printing.number));
@@ -544,7 +548,7 @@ export async function identifyPrinting(input: IdentifyInput): Promise<PrintingId
     if (!hasFingerprints) return;
     for (const { entries } of pool.values()) {
       for (const { printing, fingerprint } of entries) {
-        if (fingerprint && !distances.has(printing.id)) distances.set(printing.id, minDistance(queries, fingerprint, 0));
+        if (fingerprint && !distances.has(printing.id)) distances.set(printing.id, minDistance(queries, fingerprint));
       }
     }
   };
@@ -562,7 +566,7 @@ export async function identifyPrinting(input: IdentifyInput): Promise<PrintingId
       const near = (hit: { distance: number }) => hit.distance <= Math.min(GLOBAL_MAX_DISTANCE, Math.max(18, best + 4));
       // With a lock, also the hits from the locked sets a little farther off.
       const close = hits.filter((hit) => near(hit) || (lock !== null && hit.distance <= LOCKED_GLOBAL_MAX));
-      const found = (await Promise.all(close.map((hit) => catalog.printingAt(hit.shard, hit.row)))).filter(
+      const found = (await Promise.all(close.map((hit) => catalog.printingAt(hit.shard, hit.row, lock)))).filter(
         (entry, i) => entry !== null && (near(close[i]!) || lock!.has(entry.printing.set)),
       );
       await addNames([...new Set(found.map((entry) => entry!.printing.name))], 'hash');
@@ -609,14 +613,33 @@ export async function identifyPrinting(input: IdentifyInput): Promise<PrintingId
   const crops: GrayImage[] = [];
   const skipCollector = artSettles(ranked[0]?.name ?? null);
   if (skipCollector) trace.push('collector:skipped');
-  for (const query of skipCollector ? [] : tries) {
-    const lines = cropCollectorLines(frame, placedMapping(query.mapping, query.placement, size), regions.collector);
+  const bands = [regions.collector, ...(regions.collector.alternatives ?? []).map((search) => ({ ...regions.collector, search }))];
+  const reads = bands.flatMap((region) => tries.map((query) => ({ region, query })));
+  const codes: string[] = [];
+  for (const { region, query } of skipCollector ? [] : reads) {
+    const lines = cropCollectorLines(frame, placedMapping(query.mapping, query.placement, size), region);
     const texts: string[] = [];
     for (const line of lines) {
       texts.push((await input.ocr.readLine(line.image, { characters: regions.collector.characters ?? COLLECTOR_CHARACTERS })).text);
       if (input.keepImages) crops.push(line.image);
     }
     let reading = game.parseCollectorLine(texts);
+    // One code that is compared whole: its other rendering often reads where this one doesn't,
+    // and every reading of it so far counts.
+    if (regions.collector.capitalHeight) {
+      codes.push(...texts);
+      reading = game.parseCollectorLine(codes);
+      if (lines.length > 0 && !reading?.sets.length) {
+        codes.push((await input.ocr.readLine(lines[0]!.alternative, { characters: regions.collector.characters ?? COLLECTOR_CHARACTERS })).text);
+        reading = game.parseCollectorLine(codes);
+      }
+      if (reading) {
+        collector = reading;
+        used = query;
+      }
+      if (reading?.sets.length) break;
+      continue;
+    }
     // The line above the set code is the number line. If no number came out of it, read it
     // again with digits only, which stops OCR turning a 5 into an S or a 0 into a D.
     const setLine = texts.findIndex((text) => game.parseCollectorLine([text])?.sets.length);
@@ -805,7 +828,7 @@ export async function identifyPrinting(input: IdentifyInput): Promise<PrintingId
   const evidence = evidenceOf((c) => c.collector?.score ?? 0);
   // Without the near number (its match back to a conflict), would the top printing still be sure?
   const withoutNear = evidenceOf((c) => (c.collector?.number === 'close' ? c.collector.score - (collector?.looseNumbers ? 0.45 : 1.1) : (c.collector?.score ?? 0)));
-  const nearDecided = top.collector?.number === 'close' && sameName.length > 1 && share(withoutNear, 0) < ART_ALONE_SURE;
+  const nearDecided = !collector?.wholeCode && top.collector?.number === 'close' && sameName.length > 1 && share(withoutNear, 0) < ART_ALONE_SURE;
   const printingConfidence = Math.min(cap, nearDecided ? NEAR_NUMBER_CAP : 1, sameName.length === 1 ? 1 : share(evidence, 0));
 
   if (outsideNames.has(topName)) trace.push('lock:outside');

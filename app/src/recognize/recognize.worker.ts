@@ -9,8 +9,9 @@ import { Catalog } from '../games/catalog';
 import type { CollectorIndex } from '../games/collectorIndex';
 import { sameBuild } from '../games/indexBuilds';
 import { browserIndexSource, loadManifest, loadNameDictionary, onBuildChange } from '../games/indexClient';
-import { getGame } from '../games/registry';
+import { getGame, pictureUrl } from '../games/registry';
 import type { GameId, IndexManifest } from '../games/types';
+import { printingCode } from '../review/explain';
 import type { Quad } from '../vision/geometry';
 import type { RgbaImage } from '../vision/image';
 import type { QualityAdvice, QualityIssue, QualityMetrics } from '../vision/quality';
@@ -561,7 +562,7 @@ const api = {
           const printing = printings.find((entry) => entry.printing.set === card.set && entry.printing.number === card.number)?.printing;
           if (printing?.image) {
             expectedId = printing.id;
-            const response = await fetch(printing.image);
+            const response = await fetch(pictureUrl(printing.image));
             if (response.ok) picture = await createImageBitmap(await response.blob());
           }
         } catch {
@@ -595,7 +596,7 @@ const api = {
           stages: recognition.timings,
           read: {
             name: recognition.names[0] ?? null,
-            printing: best ? `${best.set.toUpperCase()} ${best.number}` : null,
+            printing: best ? printingCode(best) : null,
             decision: recognition.decision,
             confidence: recognition.confidence,
           },

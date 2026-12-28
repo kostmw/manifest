@@ -9,6 +9,7 @@ import { createBatch } from './batches';
 const MARKS: Record<GameId, { letter: string; className: string }> = {
   mtg: { letter: 'M', className: 'bg-gradient-to-br from-amber-300 to-orange-500 text-orange-950' },
   pokemon: { letter: 'P', className: 'bg-gradient-to-br from-yellow-200 to-sky-400 text-sky-950' },
+  yugioh: { letter: 'Y', className: 'bg-gradient-to-br from-fuchsia-300 to-violet-600 text-violet-950' },
 };
 
 export function GameMark({ game, size = 'md' }: { game: GameId; size?: 'sm' | 'md' }) {

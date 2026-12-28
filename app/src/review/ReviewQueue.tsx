@@ -240,7 +240,7 @@ export function ReviewQueue({ batch, startAt, onScan }: { batch: Batch; startAt?
           }}
         />
         <p className="hidden text-xs text-zinc-400 sm:block">
-          Keys: 1–5 pick · Enter add · X discard · F {game.foilLabel.toLowerCase()} · +/− quantity · S search · ←/→ previous and next
+          Keys: 1–5 pick · Enter add · X discard · F {game.rarityFinishes ? 'rarity' : game.foilLabel.toLowerCase()} · +/− quantity · S search · ←/→ previous and next
         </p>
         {undoBar}
       </div>

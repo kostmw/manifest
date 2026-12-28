@@ -37,7 +37,7 @@ function indexData(): Plugin {
           next();
           return;
         }
-        res.setHeader('Content-Type', 'application/json');
+        res.setHeader('Content-Type', path.endsWith('.webp') ? 'image/webp' : 'application/json');
         res.end(await readFile(path));
       });
     },

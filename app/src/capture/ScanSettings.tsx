@@ -1,5 +1,6 @@
 /** The batch's settings for scanning: lock to sets, everything foil, language, condition. */
 import { useEffect, useId, useState, type KeyboardEvent } from 'react';
+import type { GameAdapter } from '../games/adapter';
 import { getGame } from '../games/registry';
 import { loadSets } from '../games/indexClient';
 import { searchSets, type SetInfo } from '../games/sets';
@@ -169,7 +170,7 @@ export function ScanSettings({ batch }: { batch: Batch }) {
             void updateBatchSettings(batch.id, { foil: on });
           }}
         />
-        All {game.foilLabel.toLowerCase()}
+        {foilSettingLabel(game)}
       </label>
       <select
         aria-label="Language"
@@ -200,14 +201,17 @@ export function ScanSettings({ batch }: { batch: Batch }) {
   );
 }
 
+/** What the "everything is foil" setting is called; where finishes are rarities, it picks between those of one code. */
+const foilSettingLabel = (game: GameAdapter) => (game.rarityFinishes ? 'Highest rarity' : `All ${game.foilLabel.toLowerCase()}`);
+
 /** The batch's scan settings in a few words, for the button that opens them: "TRK · Nonfoil · EN · NM". */
 export function settingsSummary(batch: Batch): string {
   const game = getGame(batch.game);
   const locked = batch.settings.lockSets ?? [];
-  const plain = game.finishes.find((choice) => !game.isFoil(choice.code))?.label ?? 'Plain';
+  const plain = game.rarityFinishes ? 'Lowest rarity' : (game.finishes.find((choice) => !game.isFoil(choice.code))?.label ?? 'Plain');
   return [
     locked.length ? locked.map((code) => code.toUpperCase()).join(', ') : 'Any set',
-    batch.settings.foil === true ? `All ${game.foilLabel.toLowerCase()}` : plain,
+    batch.settings.foil === true ? foilSettingLabel(game) : plain,
     batch.settings.defaultLang.toUpperCase(),
     batch.settings.defaultCondition.toUpperCase(),
   ].join(' · ');
